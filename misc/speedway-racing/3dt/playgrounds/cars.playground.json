@@ -1,0 +1,50 @@
+{
+  "type": "playground",
+  "version": 1,
+  "name": "cars",
+  "material": "terrain/summer",
+  "nodes": [
+    {
+      "type": "group",
+      "name": "Root",
+      "children": [
+        {
+          "type": "asset",
+          "id": "vehicle_supercar02",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "scale": 1
+        },
+        {
+          "type": "asset",
+          "id": "vehicle_formula_01",
+          "pos": [
+            75,
+            0,
+            0
+          ],
+          "scale": 1
+        },
+        {
+          "type": "asset",
+          "id": "vehicle_formula_01_lod",
+          "pos": [
+            150,
+            0,
+            0
+          ],
+          "scale": 1
+        }
+      ],
+      "components": [
+        {
+          "type": "assetBundle",
+          "sharedAtlas": true
+        }
+      ]
+    }
+  ]
+}

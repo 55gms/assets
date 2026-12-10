@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "rules": [
+    {
+      "id": "action-players",
+      "active": false,
+      "when": {
+        "custom.driver_type": [
+          "action"
+        ]
+      },
+      "set": {
+        "rescue_ad_mode": 0
+      }
+    },
+    {
+      "id": "racer-players",
+      "active": false,
+      "when": {
+        "custom.driver_type": [
+          "racer"
+        ]
+      },
+      "set": {
+        "rescue_ad_mode": 0
+      }
+    },
+    {
+      "id": "poki",
+      "when": {
+        "channel": [
+          "poki",
+          "test"
+        ]
+      },
+      "set": {
+        "multiplayer_mode": 1,
+        "turbo_mode": 0
+      }
+    },
+    {
+      "id": "rabbit",
+      "when": {
+        "channel": [
+          "rabbit-play"
+        ]
+      },
+      "set": {
+        "multiplayer_mode": 0,
+        "turbo_mode": 0
+      }
+    }
+  ],
+  "values": {
+    "rescue_ad_mode": 0,
+    "multiplayer_mode": 1,
+    "turbo_mode": 0,
+    "multiplayer_private": true,
+    "free_upgrades_round": 3,
+    "ad_break_level": 1
+  }
+}

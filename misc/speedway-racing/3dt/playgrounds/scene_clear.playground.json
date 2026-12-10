@@ -1,0 +1,42 @@
+{
+  "type": "playground",
+  "version": 1,
+  "name": "scene_clear",
+  "material": "terrain/summer",
+  "nodes": [
+    {
+      "type": "group",
+      "name": "Root",
+      "children": [],
+      "components": [
+        {
+          "type": "scene",
+          "background": "#8fb6d4",
+          "hemi": {
+            "sky": "#ffffff",
+            "ground": "#3a3a44",
+            "intensity": 0.9
+          },
+          "ambient": {
+            "color": "#ffffff",
+            "intensity": 0.35
+          },
+          "sun": {
+            "color": "#ffffff",
+            "intensity": 2.2,
+            "pos": [
+              5,
+              8,
+              5
+            ]
+          },
+          "fog": {
+            "color": "#8fb6d4",
+            "near": 250,
+            "far": 500
+          }
+        }
+      ]
+    }
+  ]
+}

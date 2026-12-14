@@ -17,7 +17,7 @@
 ]);
   await Promise.all([
     loader.script("unarchiver.min.js"),
-    loader.script("https://cdn.jsdelivr.net/gh/bubbls/youtube-playables@main/ytgame.js"),
+    loader.script("ytgame.js"),
   ]);
   async function unzip(path, name, type) {
     const archive = await Unarchiver.open(await loader.download(path));

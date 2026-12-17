@@ -90,7 +90,11 @@ function prepareAlbum(album) {
 
 // The key cover art URLs carry (?k=). It lasts an hour and is renewed when
 // 20 minutes are left, so images keep loading in a long session.
-const ARTWORK_PREFIX = '/api/music/artwork?url=';
+// Covers are /api/music/artwork/<base64url of the image URL>: Bunny caches by
+// path and ignores the query string, so a cover named in ?url= came back as
+// whatever cover it cached first. Saved playlists still hold that old form.
+const ARTWORK_PATH = '/api/music/artwork/';
+const OLD_ARTWORK_PREFIX = '/api/music/artwork?url=';
 const RENEW_BEFORE = 20 * 60 * 1000;
 let artKey = null;
 let artKeyRequest = null;
@@ -115,9 +119,25 @@ function renewArtKey() {
     return artKeyRequest;
 }
 
+function base64Url(text) {
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// The path form of a cover, from either form, without a key.
+function coverPath(cover) {
+    if (typeof cover !== 'string') return null;
+    if (cover.startsWith(ARTWORK_PATH)) return cover.split('?')[0];
+    if (!cover.startsWith(OLD_ARTWORK_PREFIX)) return null;
+    const source = new URL(cover, location.origin).searchParams.get('url');
+    return source ? ARTWORK_PATH + base64Url(source) : null;
+}
+
 function keyedCover(cover) {
     const url = new URL(cover, location.origin);
-    url.searchParams.delete('k');
+    url.search = '';
     if (artKey) url.searchParams.set('k', artKey.key);
     return url.href;
 }
@@ -130,15 +150,15 @@ document.addEventListener(
         const img = event.target;
         if (!(img instanceof HTMLImageElement) || !img.src) return;
         const url = new URL(img.src, location.origin);
-        if (url.origin !== location.origin || url.pathname !== '/api/music/artwork') return;
+        if (url.origin !== location.origin || !url.pathname.startsWith(ARTWORK_PATH)) return;
         // Once per cover, also for an element that shows another later.
-        const cover = url.searchParams.get('url');
+        const cover = url.pathname;
         if (img.dataset.musicRetried === cover) return;
         img.dataset.musicRetried = cover;
         if (!artKey || url.searchParams.get('k') === artKey.key || artKey.expires - Date.now() < RENEW_BEFORE) {
             await renewArtKey();
         }
-        if (artKey) img.src = keyedCover(url.pathname + url.search);
+        if (artKey) img.src = keyedCover(url.pathname);
     },
     true
 );
@@ -150,6 +170,13 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
+// Search terms go in the path for the same reason as covers: Bunny ignores the
+// query string, so every search on a Bunny hostname got the first one cached.
+// base64url keeps a / or ? in the terms from changing the path.
+function searchPath(type, query) {
+    return `search/${type}/${base64Url(String(query).trim().slice(0, 200))}`;
+}
+
 const normalize = value => String(value || '').normalize('NFKC').trim().toLowerCase();
 
 export class MusicAPI {
@@ -158,17 +185,17 @@ export class MusicAPI {
     }
 
     async searchTracks(query, signal) {
-        const { tracks } = await request('search?' + new URLSearchParams({ q: query }), signal);
+        const { tracks } = await request(searchPath('songs', query), signal);
         return { items: tracks.map(prepareTrack) };
     }
 
     async searchAlbums(query) {
-        const { albums } = await request('search?' + new URLSearchParams({ q: query, type: 'albums' }));
+        const { albums } = await request(searchPath('albums', query));
         return { items: albums.map(prepareAlbum) };
     }
 
     async searchArtists(query) {
-        const { artists } = await request('search?' + new URLSearchParams({ q: query, type: 'artists' }));
+        const { artists } = await request(searchPath('artists', query));
         return { items: artists };
     }
 
@@ -188,9 +215,8 @@ export class MusicAPI {
     }
 
     getCoverUrl(cover) {
-        if (typeof cover === 'string' && cover.startsWith(ARTWORK_PREFIX)) {
-            return keyedCover(cover);
-        }
+        const path = coverPath(cover);
+        if (path) return keyedCover(path);
         return new URL('../assets/appicon.png', import.meta.url).href;
     }
 
@@ -210,7 +236,7 @@ export class MusicAPI {
 
     async getLyrics(track) {
         const { id } = await this.resolveTrack(track);
-        return request('lyrics?' + new URLSearchParams({ id }));
+        return request('lyrics/' + encodeURIComponent(id));
     }
 
     // attempt: 'initial' or 'renew' (a new ticket for the same audio, after

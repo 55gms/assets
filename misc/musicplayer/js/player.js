@@ -122,11 +122,14 @@ export class Player {
             if (signal.aborted || failed) return;
             failed = true;
             this.audio.onerror = null;
-            if (source.alternate) {
+            // Tickets expire after a few minutes: a seek or reload after that
+            // fails, and only needs a new ticket for the same audio.
+            const expired = source.expires && Date.now() >= source.expires - 5000;
+            if (source.alternate && !expired) {
                 this.showError(new Error('Playback failed. Try another track.'));
                 return;
             }
-            const next = attempt === 'initial' ? 'fresh' : 'alternate';
+            const next = expired ? (source.alternate ? 'alternate' : 'renew') : attempt === 'renew' || attempt === 'initial' ? 'fresh' : 'alternate';
             try {
                 await this.playSource(track, quality, signal, next, this.audio.currentTime || position);
             } catch (error) {

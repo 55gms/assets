@@ -1,7 +1,57 @@
 import { buildTrackFilename, RATE_LIMIT_ERROR_MESSAGE } from './utils.js?v=1';
 
+// Music needs a 55GMS account. The session goes as a header too, because Bunny
+// pull zones strip the cookie.
+function sessionHeaders() {
+    try {
+        const session = localStorage.getItem('gms-session');
+        return session ? { 'X-GMS-Session': session } : {};
+    } catch {
+        return {};
+    }
+}
+
+function showSignIn() {
+    if (document.getElementById('music-sign-in')) return;
+    const next = location.pathname + location.search + location.hash;
+    const overlay = document.createElement('div');
+    overlay.id = 'music-sign-in';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText =
+        'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;' +
+        'background:rgba(0,0,0,.85);color:#fff;font:16px system-ui,sans-serif;text-align:center;padding:24px';
+    const box = document.createElement('div');
+    box.style.cssText = 'max-width:360px';
+    const title = document.createElement('h2');
+    title.textContent = 'Sign in to listen';
+    title.style.cssText = 'margin:0 0 8px;font-size:22px';
+    const text = document.createElement('p');
+    text.textContent = 'Music is free with a 55GMS account.';
+    text.style.cssText = 'margin:0 0 20px;opacity:.75';
+    const link = document.createElement('a');
+    link.href = '/login?next=' + encodeURIComponent(next);
+    link.target = '_top';
+    link.textContent = 'Sign in or create an account';
+    link.style.cssText = 'display:inline-block;padding:10px 18px;border-radius:8px;background:#fff;color:#000;text-decoration:none;font-weight:600';
+    box.append(title, text, link);
+    overlay.append(box);
+    document.body.append(overlay);
+}
+
 async function request(path, signal) {
-    const response = await fetch('/api/music/' + path, { signal });
+    const response = await fetch('/api/music/' + path, {
+        signal,
+        credentials: 'same-origin',
+        headers: sessionHeaders()
+    });
+    const renewed = response.headers.get('X-GMS-Session');
+    if (renewed) {
+        try {
+            localStorage.setItem('gms-session', renewed);
+        } catch {}
+    }
+    if (response.status === 401) showSignIn();
     if (!response.ok) {
         const { error } = await response.json().catch(() => ({}));
         const message = response.status === 429 ? RATE_LIMIT_ERROR_MESSAGE : error || 'Music request failed';
@@ -28,9 +78,75 @@ function prepareAlbum(album) {
     return { ...album, artist: { name: album.artist, id: album.artistId } };
 }
 
+// The key cover art URLs carry (?k=). It lasts an hour and is renewed when
+// 20 minutes are left, so images keep loading in a long session.
+const ARTWORK_PREFIX = '/api/music/artwork?url=';
+const RENEW_BEFORE = 20 * 60 * 1000;
+let artKey = null;
+let artKeyRequest = null;
+let renewTimer = null;
+
+function renewArtKey() {
+    artKeyRequest ||= request('key')
+        .then(({ key, expires }) => {
+            artKey = { key, expires };
+            clearTimeout(renewTimer);
+            renewTimer = setTimeout(renewArtKey, Math.max(60_000, expires - Date.now() - RENEW_BEFORE));
+            return artKey;
+        })
+        .catch(() => {
+            clearTimeout(renewTimer);
+            renewTimer = setTimeout(renewArtKey, 60_000);
+            return null;
+        })
+        .finally(() => {
+            artKeyRequest = null;
+        });
+    return artKeyRequest;
+}
+
+function keyedCover(cover) {
+    const url = new URL(cover, location.origin);
+    url.searchParams.delete('k');
+    if (artKey) url.searchParams.set('k', artKey.key);
+    return url.href;
+}
+
+// An image that failed with a missing or old key (a lazy image scrolled into
+// view after its key ran out) gets one retry with a fresh key.
+document.addEventListener(
+    'error',
+    async event => {
+        const img = event.target;
+        if (!(img instanceof HTMLImageElement) || !img.src) return;
+        const url = new URL(img.src, location.origin);
+        if (url.origin !== location.origin || url.pathname !== '/api/music/artwork') return;
+        // Once per cover, also for an element that shows another later.
+        const cover = url.searchParams.get('url');
+        if (img.dataset.musicRetried === cover) return;
+        img.dataset.musicRetried = cover;
+        if (!artKey || url.searchParams.get('k') === artKey.key || artKey.expires - Date.now() < RENEW_BEFORE) {
+            await renewArtKey();
+        }
+        if (artKey) img.src = keyedCover(url.pathname + url.search);
+    },
+    true
+);
+
+// Tab woke from sleep with timers paused: renew a key that ran out meanwhile.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && artKey && artKey.expires - Date.now() < RENEW_BEFORE) {
+        renewArtKey();
+    }
+});
+
 const normalize = value => String(value || '').normalize('NFKC').trim().toLowerCase();
 
 export class MusicAPI {
+    constructor() {
+        this.ready = renewArtKey();
+    }
+
     async searchTracks(query, signal) {
         const { tracks } = await request('search?' + new URLSearchParams({ q: query }), signal);
         return { items: tracks.map(prepareTrack) };
@@ -62,8 +178,8 @@ export class MusicAPI {
     }
 
     getCoverUrl(cover) {
-        if (typeof cover === 'string' && cover.startsWith('/api/music/artwork?url=')) {
-            return new URL(cover, location.origin).href;
+        if (typeof cover === 'string' && cover.startsWith(ARTWORK_PREFIX)) {
+            return keyedCover(cover);
         }
         return new URL('../assets/appicon.png', import.meta.url).href;
     }
@@ -87,6 +203,8 @@ export class MusicAPI {
         return request('lyrics?' + new URLSearchParams({ id }));
     }
 
+    // attempt: 'initial' or 'renew' (a new ticket for the same audio, after
+    // the last one expired), 'fresh' (look the song up again) or 'alternate'.
     async source(id, quality, attempt, signal) {
         const params = new URLSearchParams({ quality });
         if (attempt === 'fresh') params.set('fresh', '1');
@@ -106,7 +224,7 @@ export class MusicAPI {
         const { id } = await this.resolveTrack(track, signal);
         for (const attempt of ['initial', 'fresh', 'alternate']) {
             const source = await this.source(id, quality, attempt, signal);
-            const response = await fetch(source.url, { signal });
+            const response = await fetch(source.url, { signal, credentials: 'same-origin' });
             if (!response.ok) {
                 if (!source.alternate && [403, 404, 410].includes(response.status)) continue;
                 throw new Error('Audio download failed');

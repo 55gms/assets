@@ -1,15 +1,15 @@
-import { LosslessAPI } from '/misc/musicplayer/js/api.js?v=1';
-import { apiSettings, themeManager, nowPlayingSettings, playlistManager } from '/misc/musicplayer/js/storage.js?v=1';
-import { UIRenderer } from '/misc/musicplayer/js/ui.js?v=1';
-import { Player } from '/misc/musicplayer/js/player.js?v=1';
-import { LastFMScrobbler } from '/misc/musicplayer/js/lastfm.js?v=1';
-import { LyricsManager, createLyricsPanel, showKaraokeView } from '/misc/musicplayer/js/lyrics.js?v=1';
-import { createRouter, updateTabTitle } from '/misc/musicplayer/js/router.js?v=1';
-import { initializeSettings } from '/misc/musicplayer/js/settings.js?v=1';
-import { initializePlayerEvents, initializeTrackInteractions } from '/misc/musicplayer/js/events.js?v=1';
-import { initializeUIInteractions } from '/misc/musicplayer/js/ui-interactions.js?v=1';
-import { downloadAlbumAsZip, downloadDiscography, downloadCurrentTrack } from '/misc/musicplayer/js/downloads.js?v=1';
-import { SVG_PLAY, getInitials, trackDataStore } from '/misc/musicplayer/js/utils.js?v=1';
+import { MusicAPI } from './api.js?v=1';
+import { themeManager, nowPlayingSettings, playlistManager } from './storage.js?v=1';
+import { UIRenderer } from './ui.js?v=1';
+import { Player } from './player.js?v=1';
+import { LastFMScrobbler } from './lastfm.js?v=1';
+import { LyricsManager, createLyricsPanel } from './lyrics.js?v=1';
+import { createRouter, updateTabTitle } from './router.js?v=1';
+import { initializeSettings } from './settings.js?v=1';
+import { initializePlayerEvents, initializeTrackInteractions } from './events.js?v=1';
+import { initializeUIInteractions } from './ui-interactions.js?v=1';
+import { downloadAlbumAsZip, downloadDiscography, downloadCurrentTrack } from './downloads.js?v=1';
+import { SVG_PLAY, escapeHTML, getInitials, trackDataStore } from './utils.js?v=1';
 
 function initializeCasting(audioPlayer, castBtn) {
     if (!castBtn) return;
@@ -138,10 +138,6 @@ function initializeKeyboardShortcuts(player, audioPlayer) {
                 const lyricsPanel = document.getElementById('lyrics-panel');
                 if (lyricsPanel) {
                     lyricsPanel.classList.add('hidden');
-                }
-                const karaokeView = document.getElementById('karaoke-view');
-                if (karaokeView) {
-                    karaokeView.remove();
                 }
                 break;
             case 'l':
@@ -387,12 +383,12 @@ function createDialogManager() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const api = new LosslessAPI(apiSettings);
+    const api = new MusicAPI();
     const ui = new UIRenderer(api);
     const dialogs = createDialogManager();
     
     const audioPlayer = document.getElementById('audio-player');
-    const currentQuality = localStorage.getItem('playback-quality') || 'LOSSLESS';
+    const currentQuality = ['LOW', 'saver'].includes(localStorage.getItem('playback-quality')) ? 'saver' : 'normal';
     const player = new Player(audioPlayer, api, currentQuality);
     
     const scrobbler = new LastFMScrobbler();
@@ -403,9 +399,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     themeManager.setTheme(currentTheme);
     
     // Initialize all modules
-    initializeSettings(scrobbler, player, api, ui);
+    initializeSettings(scrobbler, player);
     initializePlayerEvents(player, audioPlayer, scrobbler);
-    initializeTrackInteractions(player, api, document.querySelector('.main-content'), document.getElementById('context-menu'), ui);
+    initializeTrackInteractions(player, api, document.querySelector('.main-content'), document.getElementById('context-menu'), ui, lyricsManager);
     initializeUIInteractions(player, api, ui);
     initializeKeyboardShortcuts(player, audioPlayer);
     initializeMediaSessionHandlers(player);
@@ -421,58 +417,36 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
         
-        const mode = nowPlayingSettings.getMode();
-        
-        if (mode === 'karaoke') {
-            // Show karaoke view
-            lyricsPanel.classList.add('hidden');
-            const lyricsData = await lyricsManager.fetchLyrics(player.currentTrack.id);
-            if (lyricsData) {
-                showKaraokeView(player.currentTrack, lyricsData, audioPlayer);
-            } else {
-                alert('No lyrics available for this track');
-            }
-        } else if (mode === 'lyrics') {
-            // Toggle lyrics panel
-            const isHidden = lyricsPanel.classList.contains('hidden');
-            lyricsPanel.classList.toggle('hidden');
-            
-            if (isHidden) {
-                const content = lyricsPanel.querySelector('.lyrics-content');
-                content.innerHTML = '<div class="lyrics-loading">Loading lyrics...</div>';
-                
-                const lyricsData = await lyricsManager.fetchLyrics(player.currentTrack.id);
-                
-                if (lyricsData) {
-                    lyricsManager.currentLyrics = lyricsData;
-                    
-                    if (lyricsData.lyrics) {
-                        const lines = lyricsData.lyrics.split('\n');
-                        content.innerHTML = lines.map(line => 
-                            `<p class="lyrics-line">${line || '&nbsp;'}</p>`
-                        ).join('');
-                    } else {
-                        content.innerHTML = '<div class="lyrics-error">No lyrics available</div>';
-                    }
-                } else {
-                    content.innerHTML = '<div class="lyrics-error">Failed to load lyrics</div>';
-                }
-            }
+        if (nowPlayingSettings.getMode() !== 'lyrics') return;
+        if (lyricsPanel.classList.toggle('hidden')) return;
+
+        const track = player.currentTrack;
+        const content = lyricsPanel.querySelector('.lyrics-content');
+        lyricsManager.currentLyrics = null;
+        content.textContent = 'Loading lyrics…';
+        const lyrics = await lyricsManager.fetchLyrics(track);
+        if (player.currentTrack !== track) return;
+        lyricsManager.currentLyrics = lyrics;
+        content.replaceChildren();
+        for (const line of (lyrics || 'No lyrics available').split('\n')) {
+            const row = document.createElement('p');
+            row.className = 'lyrics-line';
+            row.textContent = line || '\u00a0';
+            content.appendChild(row);
         }
-        // If mode is 'cover', do nothing (default behavior)
     });
-    
+
     // Close lyrics panel
     document.getElementById('close-lyrics-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         lyricsPanel.classList.add('hidden');
     });
     
-    // Download LRC button
-    document.getElementById('download-lrc-btn')?.addEventListener('click', (e) => {
+    // Download lyrics
+    document.getElementById('download-lyrics-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (lyricsManager.currentLyrics && player.currentTrack) {
-            lyricsManager.downloadLRC(lyricsManager.currentLyrics, player.currentTrack);
+            lyricsManager.downloadLyrics(lyricsManager.currentLyrics, player.currentTrack);
         }
     });
     
@@ -607,27 +581,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateTabTitle(player);
     });
     
-    // Service Worker
-    if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/misc/musicplayer/js/sw.js?v=1')
-                .then(reg => {
-                    console.log('Service worker registered');
-                    
-                    // Check for updates
-                    reg.addEventListener('updatefound', () => {
-                        const newWorker = reg.installing;
-                        newWorker.addEventListener('statechange', () => {
-                            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                showUpdateNotification();
-                            }
-                        });
-                    });
-                })
-                .catch(err => console.log('Service worker not registered', err));
-        });
-    }
-    
     // Install prompt
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -644,19 +597,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, 3000);
     }
 });
-
-function showUpdateNotification() {
-    const notification = document.createElement('div');
-    notification.className = 'update-notification';
-    notification.innerHTML = `
-        <div>
-            <strong>Update Available</strong>
-            <p>A new version of Monochrome is available.</p>
-        </div>
-        <button class="btn-secondary" onclick="window.location.reload()">Update Now</button>
-    `;
-    document.body.appendChild(notification);
-}
 
 function setupPlaylistUI(player, api, ui, dialogs) {
     const createPlaylistBtn = document.getElementById('create-playlist-btn');
@@ -691,8 +631,8 @@ function setupPlaylistUI(player, api, ui, dialogs) {
         playlistPickerList.innerHTML = playlists.length
             ? playlists.map(pl => `
                 <button class="playlist-picker-item" data-playlist-id="${pl.id}">
-                    <span class="picker-initials">${getInitials(pl.name)}</span>
-                    <span class="picker-name">${pl.name}</span>
+                    <span class="picker-initials">${escapeHTML(getInitials(pl.name))}</span>
+                    <span class="picker-name">${escapeHTML(pl.name)}</span>
                     <span class="picker-count">${pl.tracks.length} ${pl.tracks.length === 1 ? 'song' : 'songs'}</span>
                 </button>
             `).join('')
@@ -835,7 +775,7 @@ function setupPlaylistUI(player, api, ui, dialogs) {
             return;
         }
 
-        ui.updatePlaylistSearchState(playlistId, { status: 'loading', query });
+        ui.updatePlaylistSearchState(playlistId, { status: 'loading', query, error: null });
         try {
             const result = await api.searchTracks(query);
             ui.updatePlaylistSearchState(playlistId, {

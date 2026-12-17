@@ -1,4 +1,4 @@
-import { buildTrackFilename, sanitizeForFilename, RATE_LIMIT_ERROR_MESSAGE, getTrackArtists, getTrackTitle, formatTemplate } from './utils.js?v=1';
+import { buildTrackFilename, sanitizeForFilename, RATE_LIMIT_ERROR_MESSAGE, escapeHTML, getTrackTitle, formatTemplate } from './utils.js?v=1';
 import { lyricsSettings } from './storage.js?v=1';
 
 const downloadTasks = new Map();
@@ -23,7 +23,7 @@ function createDownloadNotification() {
     return downloadNotificationContainer;
 }
 
-export function addDownloadTask(trackId, track, filename, api) {
+function addDownloadTask(trackId, track, api) {
     const container = createDownloadNotification();
     
     const taskEl = document.createElement('div');
@@ -32,11 +32,11 @@ export function addDownloadTask(trackId, track, filename, api) {
     const trackTitle = getTrackTitle(track);
     taskEl.innerHTML = `
         <div style="display: flex; align-items: start; gap: 0.75rem;">
-            <img src="${api.getCoverUrl(track.album?.cover, '80')}" 
+            <img src="${api.getCoverUrl(track.album?.cover)}"
                  style="width: 40px; height: 40px; border-radius: 4px; flex-shrink: 0;">
             <div style="flex: 1; min-width: 0;">
-                <div style="font-weight: 500; font-size: 0.9rem; margin-bottom: 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${trackTitle}</div>
-                <div style="font-size: 0.8rem; color: var(--muted-foreground); margin-bottom: 0.5rem;">${track.artist?.name || 'Unknown'}</div>
+                <div style="font-weight: 500; font-size: 0.9rem; margin-bottom: 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHTML(trackTitle)}</div>
+                <div style="font-size: 0.8rem; color: var(--muted-foreground); margin-bottom: 0.5rem;">${escapeHTML(track.artist?.name || 'Unknown')}</div>
                 <div class="download-progress-bar" style="height: 4px; background: var(--secondary); border-radius: 2px; overflow: hidden;">
                     <div class="download-progress-fill" style="width: 0%; height: 100%; background: var(--highlight); transition: width 0.2s;"></div>
                 </div>
@@ -139,27 +139,14 @@ function removeDownloadTask(trackId) {
     }, 300);
 }
 
-async function downloadTrackBlob(track, quality, api, lyricsManager = null) {
-    const lookup = await api.getTrack(track.id, quality);
-    let streamUrl;
-
-    if (lookup.originalTrackUrl) {
-        streamUrl = lookup.originalTrackUrl;
-    } else {
-        streamUrl = api.extractStreamUrlFromManifest(lookup.info.manifest);
-        if (!streamUrl) {
-            throw new Error('Could not resolve stream URL');
-        }
+async function addTrackToZip(folder, track, api, quality, lyricsManager) {
+    const blob = await api.downloadBlob(track, quality);
+    const filename = buildTrackFilename(track, blob.type);
+    folder.file(filename, blob);
+    if (lyricsManager && lyricsSettings.shouldDownloadLyrics()) {
+        const lyrics = await lyricsManager.fetchLyrics(track);
+        if (lyrics) folder.file(filename.replace(/\.[^.]+$/, '.txt'), lyrics);
     }
-
-    const proxiedUrl = `/api/music/url=${encodeURIComponent(streamUrl)}`;
-    const response = await fetch(proxiedUrl);
-    if (!response.ok) {
-        throw new Error(`Failed to fetch track: ${response.status}`);
-    }
-    
-    const blob = await response.blob();
-    return blob;
 }
 
 export async function downloadAlbumAsZip(album, tracks, api, quality, lyricsManager = null) {
@@ -170,7 +157,7 @@ export async function downloadAlbumAsZip(album, tracks, api, quality, lyricsMana
     const folderName = formatTemplate(template, {
         albumTitle: album.title,
         albumArtist: album.artist?.name,
-        year: new Date(album.releaseDate).getFullYear()
+        year: album.year
     });
     
     const notification = createBulkDownloadNotification('album', album.title, tracks.length);
@@ -178,29 +165,8 @@ export async function downloadAlbumAsZip(album, tracks, api, quality, lyricsMana
     try {
         for (let i = 0; i < tracks.length; i++) {
             const track = tracks[i];
-            const filename = buildTrackFilename(track, quality);
-            const trackTitle = getTrackTitle(track);
-            
-            updateBulkDownloadProgress(notification, i, tracks.length, trackTitle);
-            
-            const blob = await downloadTrackBlob(track, quality, api);
-            zip.file(`${folderName}/${filename}`, blob);
-            
-            // Add LRC to zip if enabled
-            if (lyricsManager && lyricsSettings.shouldDownloadLyrics()) {
-                try {
-                    const lyricsData = await lyricsManager.fetchLyrics(track.id);
-                    if (lyricsData) {
-                        const lrcContent = lyricsManager.generateLRCContent(lyricsData, track);
-                        if (lrcContent) {
-                            const lrcFilename = filename.replace(/\.[^.]+$/, '.lrc');
-                            zip.file(`${folderName}/${lrcFilename}`, lrcContent);
-                        }
-                    }
-                } catch (error) {
-                    console.log('Could not add lyrics for:', trackTitle);
-                }
-            }
+            updateBulkDownloadProgress(notification, i, tracks.length, getTrackTitle(track));
+            await addTrackToZip(zip.folder(folderName), track, api, quality, lyricsManager);
         }
         
         updateBulkDownloadProgress(notification, tracks.length, tracks.length, 'Creating ZIP...');
@@ -248,29 +214,12 @@ export async function downloadDiscography(artist, api, quality, lyricsManager = 
                 const albumFolder = formatTemplate(template, {
                     albumTitle: fullAlbum.title,
                     albumArtist: fullAlbum.artist?.name,
-                    year: new Date(fullAlbum.releaseDate).getFullYear()
+                    year: fullAlbum.year
                 });
                 
+                const folder = zip.folder(rootFolder).folder(albumFolder);
                 for (const track of tracks) {
-                    const filename = buildTrackFilename(track, quality);
-                    const blob = await downloadTrackBlob(track, quality, api);
-                    zip.file(`${rootFolder}/${albumFolder}/${filename}`, blob);
-                    
-                    // Add LRC to zip if enabled
-                    if (lyricsManager && lyricsSettings.shouldDownloadLyrics()) {
-                        try {
-                            const lyricsData = await lyricsManager.fetchLyrics(track.id);
-                            if (lyricsData) {
-                                const lrcContent = lyricsManager.generateLRCContent(lyricsData, track);
-                                if (lrcContent) {
-                                    const lrcFilename = filename.replace(/\.[^.]+$/, '.lrc');
-                                    zip.file(`${rootFolder}/${albumFolder}/${lrcFilename}`, lrcContent);
-                                }
-                            }
-                        } catch (error) {
-                            console.log('Could not add lyrics for:', track.title);
-                        }
-                    }
+                    await addTrackToZip(folder, track, api, quality, lyricsManager);
                 }
             } catch (error) {
                 console.error(`Failed to download album ${album.title}:`, error);
@@ -313,7 +262,7 @@ function createBulkDownloadNotification(type, name, totalItems) {
                 <div style="font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem;">
                     Downloading ${type === 'album' ? 'Album' : 'Discography'}
                 </div>
-                <div style="font-size: 0.85rem; color: var(--muted-foreground); margin-bottom: 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${name}</div>
+                <div style="font-size: 0.85rem; color: var(--muted-foreground); margin-bottom: 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHTML(name)}</div>
                 <div class="download-progress-bar" style="height: 4px; background: var(--secondary); border-radius: 2px; overflow: hidden;">
                     <div class="download-progress-fill" style="width: 0%; height: 100%; background: var(--highlight); transition: width 0.2s;"></div>
                 </div>
@@ -367,17 +316,9 @@ export async function downloadCurrentTrack(track, quality, api, lyricsManager = 
         return;
     }
     
-    const filename = buildTrackFilename(track, quality);
-    
     try {
-        const { taskEl, abortController } = addDownloadTask(
-            track.id,
-            track,
-            filename,
-            api
-        );
-        
-        await api.downloadTrack(track.id, quality, filename, {
+        const { abortController } = addDownloadTask(track.id, track, api);
+        await api.downloadTrack(track, quality, {
             signal: abortController.signal,
             onProgress: (progress) => {
                 updateDownloadProgress(track.id, progress);
@@ -386,12 +327,12 @@ export async function downloadCurrentTrack(track, quality, api, lyricsManager = 
         
         completeDownloadTask(track.id, true);
         
-        // Download LRC if enabled
+        // Download lyrics if enabled
         if (lyricsManager && lyricsSettings.shouldDownloadLyrics()) {
             try {
-                const lyricsData = await lyricsManager.fetchLyrics(track.id);
+                const lyricsData = await lyricsManager.fetchLyrics(track);
                 if (lyricsData) {
-                    lyricsManager.downloadLRC(lyricsData, track);
+                    lyricsManager.downloadLyrics(lyricsData, track);
                 }
             } catch (error) {
                 console.log('Could not download lyrics for track');

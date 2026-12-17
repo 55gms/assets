@@ -1,6 +1,6 @@
 import { themeManager, lastFMStorage, nowPlayingSettings, lyricsSettings } from './storage.js?v=1';
 
-export function initializeSettings(scrobbler, player, api, ui) {
+export function initializeSettings(scrobbler, player) {
     const lastfmConnectBtn = document.getElementById('lastfm-connect-btn');
     const lastfmStatus = document.getElementById('lastfm-status');
     const lastfmToggle = document.getElementById('lastfm-toggle');
@@ -155,10 +155,8 @@ export function initializeSettings(scrobbler, player, api, ui) {
     // Quality setting
     const qualitySetting = document.getElementById('quality-setting');
     if (qualitySetting) {
-        const savedQuality = localStorage.getItem('playback-quality') || 'LOW';
-        qualitySetting.value = savedQuality;
-        player.setQuality(savedQuality);
-        
+        qualitySetting.value = player.quality;
+
         qualitySetting.addEventListener('change', (e) => {
             const newQuality = e.target.value;
             player.setQuality(newQuality);
@@ -201,73 +199,4 @@ export function initializeSettings(scrobbler, player, api, ui) {
             localStorage.setItem('zip-folder-template', e.target.value);
         });
     }
-    
-    // API settings
-    document.getElementById('refresh-speed-test-btn')?.addEventListener('click', async () => {
-        const btn = document.getElementById('refresh-speed-test-btn');
-        const originalText = btn.textContent;
-        btn.textContent = 'Testing...';
-        btn.disabled = true;
-        
-        try {
-            await api.settings.refreshSpeedTests();
-            ui.renderApiSettings();
-            btn.textContent = 'Done!';
-            setTimeout(() => {
-                btn.textContent = originalText;
-                btn.disabled = false;
-            }, 1500);
-        } catch (error) {
-            console.error('Failed to refresh speed tests:', error);
-            btn.textContent = 'Error';
-            setTimeout(() => {
-                btn.textContent = originalText;
-                btn.disabled = false;
-            }, 1500);
-        }
-    });
-    
-    document.getElementById('api-instance-list')?.addEventListener('click', async (e) => {
-        const button = e.target.closest('button');
-        if (!button) return;
-        
-        const li = button.closest('li');
-        const index = parseInt(li.dataset.index, 10);
-        const instances = await api.settings.getInstances();
-        
-        if (button.classList.contains('move-up') && index > 0) {
-            [instances[index], instances[index - 1]] = [instances[index - 1], instances[index]];
-        } else if (button.classList.contains('move-down') && index < instances.length - 1) {
-            [instances[index], instances[index + 1]] = [instances[index + 1], instances[index]];
-        }
-        
-        api.settings.saveInstances(instances);
-        ui.renderApiSettings();
-    });
-    
-    document.getElementById('clear-cache-btn')?.addEventListener('click', async () => {
-        const btn = document.getElementById('clear-cache-btn');
-        const originalText = btn.textContent;
-        btn.textContent = 'Clearing...';
-        btn.disabled = true;
-        
-        try {
-            await api.clearCache();
-            btn.textContent = 'Cleared!';
-            setTimeout(() => {
-                btn.textContent = originalText;
-                btn.disabled = false;
-                if (window.location.hash.includes('settings')) {
-                    ui.renderApiSettings();
-                }
-            }, 1500);
-        } catch (error) {
-            console.error('Failed to clear cache:', error);
-            btn.textContent = 'Error';
-            setTimeout(() => {
-                btn.textContent = originalText;
-                btn.disabled = false;
-            }, 1500);
-        }
-    });
 }

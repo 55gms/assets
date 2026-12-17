@@ -1,6 +1,6 @@
-import { SVG_PLAY, SVG_PAUSE, SVG_VOLUME, SVG_MUTE, REPEAT_MODE, trackDataStore, RATE_LIMIT_ERROR_MESSAGE, buildTrackFilename } from './utils.js?v=1';
+import { SVG_PLAY, SVG_PAUSE, SVG_VOLUME, SVG_MUTE, REPEAT_MODE, trackDataStore } from './utils.js?v=1';
 import { lastFMStorage, playlistManager } from './storage.js?v=1';
-import { addDownloadTask, updateDownloadProgress, completeDownloadTask } from './downloads.js?v=1';
+import { downloadCurrentTrack } from './downloads.js?v=1';
 import { updateTabTitle } from './router.js?v=1';
 
 export function initializePlayerEvents(player, audioPlayer, scrobbler) {
@@ -43,12 +43,6 @@ export function initializePlayerEvents(player, audioPlayer, scrobbler) {
         const totalDurationEl = document.getElementById('total-duration');
         totalDurationEl.textContent = formatTime(audioPlayer.duration);
         player.updateMediaSessionPositionState();
-    });
-    
-    audioPlayer.addEventListener('error', (e) => {
-        console.error('Audio playback error:', e);
-        document.querySelector('.now-playing-bar .artist').textContent = 'Playback error. Try another track.';
-        playPauseBtn.innerHTML = SVG_PLAY;
     });
     
     playPauseBtn.addEventListener('click', () => player.handlePlayPause());
@@ -262,7 +256,7 @@ function initializeSmoothSliders(audioPlayer, player) {
     });
 }
 
-export function initializeTrackInteractions(player, api, mainContent, contextMenu, ui) {
+export function initializeTrackInteractions(player, api, mainContent, contextMenu, ui, lyricsManager) {
     let contextTrack = null;
 
     const showContextMenu = (x, y) => {
@@ -319,8 +313,7 @@ export function initializeTrackInteractions(player, api, mainContent, contextMen
             const trackList = allTrackElements.map(el => trackDataStore.get(el)).filter(Boolean);
             
             if (trackList.length > 0) {
-                const clickedTrackId = trackItem.dataset.trackId;
-                const startIndex = trackList.findIndex(t => t.id == clickedTrackId);
+                const startIndex = trackList.indexOf(trackDataStore.get(trackItem));
                 
                 player.setQueue(trackList, startIndex);
                 document.getElementById('shuffle-btn').classList.remove('active');
@@ -382,33 +375,7 @@ export function initializeTrackInteractions(player, api, mainContent, contextMen
                 }
             }
         } else if (action === 'download' && contextTrack) {
-            const quality = player.quality;
-            const filename = buildTrackFilename(contextTrack, quality);
-            
-            try {
-                const { taskEl, abortController } = addDownloadTask(
-                    contextTrack.id,
-                    contextTrack,
-                    filename,
-                    api
-                );
-                
-                await api.downloadTrack(contextTrack.id, quality, filename, {
-                    signal: abortController.signal,
-                    onProgress: (progress) => {
-                        updateDownloadProgress(contextTrack.id, progress);
-                    }
-                });
-                
-                completeDownloadTask(contextTrack.id, true);
-            } catch (error) {
-                if (error.name !== 'AbortError') {
-                    const errorMsg = error.message === RATE_LIMIT_ERROR_MESSAGE 
-                        ? error.message 
-                        : 'Download failed. Please try again.';
-                    completeDownloadTask(contextTrack.id, false, errorMsg);
-                }
-            }
+            downloadCurrentTrack(contextTrack, player.quality, api, lyricsManager);
         }
         hideContextMenu();
     });

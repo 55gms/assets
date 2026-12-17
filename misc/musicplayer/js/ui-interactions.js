@@ -1,4 +1,4 @@
-import { formatTime, trackDataStore, getTrackTitle, getTrackArtists } from './utils.js?v=1';
+import { escapeHTML, formatTime, trackDataStore, getTrackTitle, getTrackArtists } from './utils.js?v=1';
 
 export function initializeUIInteractions(player, api, ui) {
     const sidebar = document.querySelector('.sidebar');
@@ -60,7 +60,7 @@ export function initializeUIInteractions(player, api, ui) {
             const trackArtists = getTrackArtists(track, { fallback: "Unknown" });
             
             return `
-                <div class="queue-track-item ${isPlaying ? 'playing' : ''}" data-queue-index="${index}" data-track-id="${track.id}" draggable="true">
+                <div class="queue-track-item ${isPlaying ? 'playing' : ''}" data-queue-index="${index}" data-track-id="${escapeHTML(track.id)}" draggable="true">
                     <div class="drag-handle">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="5" y1="8" x2="19" y2="8"></line>
@@ -68,11 +68,11 @@ export function initializeUIInteractions(player, api, ui) {
                         </svg>
                     </div>
                     <div class="track-item-info">
-                        <img src="${api.getCoverUrl(track.album?.cover, '80')}" 
+                        <img src="${api.getCoverUrl(track.album?.cover)}"
                              class="track-item-cover" loading="lazy">
                         <div class="track-item-details">
-                            <div class="title">${trackTitle}</div>
-                            <div class="artist">${trackArtists}</div>
+                            <div class="title">${escapeHTML(trackTitle)}</div>
+                            <div class="artist">${escapeHTML(trackArtists)}</div>
                         </div>
                     </div>
                     <div class="track-item-duration">${formatTime(track.duration)}</div>

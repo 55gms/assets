@@ -1,4 +1,4 @@
-import { formatTime, createPlaceholder, trackDataStore, hasExplicitContent, getTrackArtists, getTrackTitle, calculateTotalDuration, formatDuration, getInitials } from './utils.js?v=1';
+import { escapeHTML, formatTime, createPlaceholder, trackDataStore, hasExplicitContent, getTrackArtists, getTrackTitle, calculateTotalDuration, formatDuration, getInitials } from './utils.js?v=1';
 import { recentActivityManager, playlistManager } from './storage.js?v=1';
 
 export class UIRenderer {
@@ -49,16 +49,16 @@ export class UIRenderer {
             : '';
         
         return `
-            <div class="track-item" data-track-id="${track.id}">
+            <div class="track-item" data-track-id="${escapeHTML(track.id)}">
                 ${trackNumberHTML}
                 <div class="track-item-info">
-                    ${showCover ? `<img src="${this.api.getCoverUrl(track.album?.cover, '80')}" alt="Track Cover" class="track-item-cover" loading="lazy">` : ''}
+                    ${showCover ? `<img src="${this.api.getCoverUrl(track.album?.cover)}" alt="Track Cover" class="track-item-cover" loading="lazy">` : ''}
                     <div class="track-item-details">
                         <div class="title">
-                            ${trackTitle}
+                            ${escapeHTML(trackTitle)}
                             ${explicitBadge}
                         </div>
-                        <div class="artist">${trackArtists}</div>
+                        <div class="artist">${escapeHTML(trackArtists)}</div>
                     </div>
                 </div>
                 <div class="track-item-duration">${formatTime(track.duration)}</div>
@@ -75,25 +75,31 @@ export class UIRenderer {
     }
 
     createAlbumCardHTML(album) {
+        const href = /^\d+$/.test(album.id)
+            ? '#search/' + encodeURIComponent(album.title + ' ' + (album.artist?.name || ''))
+            : '#album/' + encodeURIComponent(album.id);
         const explicitBadge = hasExplicitContent(album) ? this.createExplicitBadge() : '';
         return `
-            <a href="#album/${album.id}" class="card">
+            <a href="${href}" class="card">
                 <div class="card-image-wrapper">
-                    <img src="${this.api.getCoverUrl(album.cover, '320')}" alt="${album.title}" class="card-image" loading="lazy">
+                    <img src="${this.api.getCoverUrl(album.cover)}" alt="${escapeHTML(album.title)}" class="card-image" loading="lazy">
                 </div>
-                <h3 class="card-title">${album.title} ${explicitBadge}</h3>
-                <p class="card-subtitle">Album • ${album.artist?.name ?? ''}</p>
+                <h3 class="card-title">${escapeHTML(album.title)} ${explicitBadge}</h3>
+                <p class="card-subtitle">${album.type === 'single' ? 'Single' : 'Album'}${album.artist?.name ? ' • ' + escapeHTML(album.artist.name) : ''}</p>
             </a>
         `;
     }
 
     createArtistCardHTML(artist) {
+        const href = /^\d+$/.test(artist.id)
+            ? '#search/' + encodeURIComponent(artist.name)
+            : '#artist/' + encodeURIComponent(artist.id);
         return `
-            <a href="#artist/${artist.id}" class="card artist">
+            <a href="${href}" class="card artist">
                 <div class="card-image-wrapper">
-                    <img src="${this.api.getArtistPictureUrl(artist.picture, '320')}" alt="${artist.name}" class="card-image" loading="lazy">
+                    <img src="${this.api.getCoverUrl(artist.cover)}" alt="${escapeHTML(artist.name)}" class="card-image" loading="lazy">
                 </div>
-                <h3 class="card-title">${artist.name}</h3>
+                <h3 class="card-title">${escapeHTML(artist.name)}</h3>
                 <p class="card-subtitle">Artist</p>
             </a>
         `;
@@ -113,9 +119,9 @@ export class UIRenderer {
         return `
             <div class="playlist-card" data-playlist-id="${playlist.id}">
                 <a href="#playlist/${playlist.id}" class="playlist-card-link">
-                    <div class="playlist-card-cover" aria-hidden="true">${initials}</div>
+                    <div class="playlist-card-cover" aria-hidden="true">${escapeHTML(initials)}</div>
                     <div class="playlist-card-info">
-                        <h3 class="playlist-card-title">${playlist.name}</h3>
+                        <h3 class="playlist-card-title">${escapeHTML(playlist.name)}</h3>
                         <p class="playlist-card-subtitle">${subtitleParts.join(' • ')}</p>
                     </div>
                 </a>
@@ -208,10 +214,6 @@ export class UIRenderer {
         });
         
         document.querySelector('.main-content').scrollTop = 0;
-        
-        if (pageId === 'settings') {
-            this.renderApiSettings();
-        }
     }
 
     async renderHomePage() {
@@ -221,13 +223,21 @@ export class UIRenderer {
         const albumsContainer = document.getElementById('home-recent-albums');
         const artistsContainer = document.getElementById('home-recent-artists');
         
-        albumsContainer.innerHTML = recents.albums.length
-            ? recents.albums.map(album => this.createAlbumCardHTML(album)).join('')
-            : createPlaceholder("You haven't viewed any albums yet. Search for music to get started!");
-        
-        artistsContainer.innerHTML = recents.artists.length
-            ? recents.artists.map(artist => this.createArtistCardHTML(artist)).join('')
-            : createPlaceholder("You haven't viewed any artists yet. Search for music to get started!");
+        albumsContainer.closest('section').hidden = !recents.albums.length;
+        artistsContainer.closest('section').hidden = !recents.artists.length;
+        albumsContainer.innerHTML = recents.albums.map(album => this.createAlbumCardHTML(album)).join('');
+        artistsContainer.innerHTML = recents.artists.map(artist => this.createArtistCardHTML(artist)).join('');
+
+        const chart = document.getElementById('home-chart');
+        if (!chart || chart.querySelector('.track-item')) return;
+        chart.innerHTML = this.createSkeletonTracks(6, true);
+        try {
+            const tracks = await this.api.chart();
+            if (tracks.length) this.renderListWithTracks(chart, tracks, true);
+            else chart.innerHTML = createPlaceholder('No chart available.');
+        } catch (error) {
+            chart.innerHTML = createPlaceholder(error.message);
+        }
     }
 
     renderPlaylistsPage() {
@@ -352,10 +362,10 @@ export class UIRenderer {
             row.dataset.trackId = track.id;
             row.innerHTML = `
                 <div class="playlist-search-info">
-                    <div class="playlist-search-title">${getTrackTitle(track)}</div>
-                    <div class="playlist-search-subtitle">${getTrackArtists(track)}</div>
+                    <div class="playlist-search-title">${escapeHTML(getTrackTitle(track))}</div>
+                    <div class="playlist-search-subtitle">${escapeHTML(getTrackArtists(track))}</div>
                 </div>
-                <button class="btn-secondary" data-action="add-track-to-playlist" data-track-id="${track.id}" data-playlist-id="${playlistId}">Add</button>
+                <button class="btn-secondary" data-action="add-track-to-playlist" data-track-id="${escapeHTML(track.id)}" data-playlist-id="${playlistId}">Add</button>
             `;
             trackDataStore.set(row, track);
             fragment.appendChild(row);
@@ -402,17 +412,19 @@ export class UIRenderer {
         
         // Only fetch tracks if they haven't been fetched for the current query
         if (!this.searchData.tracks) {
-            tracksContainer.innerHTML = this.createSkeletonTracks(8, false);
+            tracksContainer.innerHTML = this.createSkeletonTracks(8, true);
             try {
                 const result = await this.api.searchTracks(query);
+                if (query !== this.currentSearchQuery) return;
                 this.searchData.tracks = result.items;
                 
                 if (this.searchData.tracks.length) {
-                    this.renderListWithTracks(tracksContainer, this.searchData.tracks, false);
+                    this.renderListWithTracks(tracksContainer, this.searchData.tracks, true);
                 } else {
                     tracksContainer.innerHTML = createPlaceholder('No tracks found.');
                 }
             } catch (error) {
+                if (query !== this.currentSearchQuery) return;
                 console.error("Track search failed:", error);
                 tracksContainer.innerHTML = createPlaceholder(`Error during track search. ${error.message}`);
             }
@@ -427,11 +439,13 @@ export class UIRenderer {
             albumsContainer.innerHTML = this.createSkeletonCards(6, false);
             try {
                 const result = await this.api.searchAlbums(query);
+                if (query !== this.currentSearchQuery) return;
                 this.searchData.albums = result.items;
                 albumsContainer.innerHTML = this.searchData.albums.length
                     ? this.searchData.albums.map(album => this.createAlbumCardHTML(album)).join('')
                     : createPlaceholder('No albums found.');
             } catch (error) {
+                if (query !== this.currentSearchQuery) return;
                 console.error("Album search failed:", error);
                 albumsContainer.innerHTML = createPlaceholder(`Error during album search. ${error.message}`);
             }
@@ -441,11 +455,13 @@ export class UIRenderer {
             artistsContainer.innerHTML = this.createSkeletonCards(6, true);
             try {
                 const result = await this.api.searchArtists(query);
+                if (query !== this.currentSearchQuery) return;
                 this.searchData.artists = result.items;
                 artistsContainer.innerHTML = this.searchData.artists.length
                     ? this.searchData.artists.map(artist => this.createArtistCardHTML(artist)).join('')
                     : createPlaceholder('No artists found.');
             } catch (error) {
+                if (query !== this.currentSearchQuery) return;
                 console.error("Artist search failed:", error);
                 artistsContainer.innerHTML = createPlaceholder(`Error during artist search. ${error.message}`);
             }
@@ -475,26 +491,23 @@ export class UIRenderer {
         
         try {
             const { album, tracks } = await this.api.getAlbum(albumId);
+            if (location.hash !== '#album/' + albumId) return;
             
-            imageEl.src = this.api.getCoverUrl(album.cover, '1280');
+            imageEl.src = this.api.getCoverUrl(album.art || album.cover);
             imageEl.style.backgroundColor = '';
             
             const explicitBadge = hasExplicitContent(album) ? this.createExplicitBadge() : '';
-            titleEl.innerHTML = `${album.title} ${explicitBadge}`;
+            titleEl.innerHTML = `${escapeHTML(album.title)} ${explicitBadge}`;
             
-            // Calculate total duration
-            const totalDuration = calculateTotalDuration(tracks);
-            const releaseDate = new Date(album.releaseDate);
-            const year = releaseDate.getFullYear();
-            
-            // Desktop: full date, Mobile: year only
-            const dateDisplay = window.innerWidth > 768 
-                ? releaseDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-                : year;
-            
-            metaEl.innerHTML = 
-                `By <a href="#artist/${album.artist.id}">${album.artist.name}</a> • ${dateDisplay} • ${tracks.length} tracks • ${formatDuration(totalDuration)}`;
-            
+            const artistName = escapeHTML(album.artist.name);
+            const artist = album.artist.id
+                ? `<a href="#artist/${encodeURIComponent(album.artist.id)}">${artistName}</a>`
+                : artistName;
+            metaEl.innerHTML = [
+                artist, escapeHTML(album.year), `${tracks.length} tracks`,
+                formatDuration(calculateTotalDuration(tracks))
+            ].filter(Boolean).join(' • ');
+
             tracklistContainer.innerHTML = `
                 <div class="track-list-header">
                     <span style="width: 40px; text-align: center;">#</span>
@@ -503,14 +516,16 @@ export class UIRenderer {
                 </div>
             `;
             
-            tracks.sort((a, b) => a.trackNumber - b.trackNumber);
-            this.renderListWithTracks(tracklistContainer, tracks, false);
+            this.renderListWithTracks(tracklistContainer, tracks, false, { append: true });
             
             recentActivityManager.addAlbum(album);
             
             // Update tab title when no song is playing
             document.title = `${album.title} - ${album.artist.name} - Monochrome`;
         } catch (error) {
+            if (location.hash !== '#album/' + albumId) return;
+            titleEl.textContent = 'Album unavailable';
+            metaEl.textContent = '';
             console.error("Failed to load album:", error);
             tracklistContainer.innerHTML = createPlaceholder(`Could not load album details. ${error.message}`);
         }
@@ -534,69 +549,29 @@ export class UIRenderer {
         
         try {
             const artist = await this.api.getArtist(artistId);
+            if (location.hash !== '#artist/' + artistId) return;
             
-            imageEl.src = this.api.getArtistPictureUrl(artist.picture, '750');
+            imageEl.src = this.api.getCoverUrl(artist.cover);
             imageEl.style.backgroundColor = '';
             nameEl.textContent = artist.name;
-            metaEl.textContent = `${artist.popularity} popularity`;
+            metaEl.textContent = artist.albums.length ? `${artist.albums.length} releases` : '';
             
             this.renderListWithTracks(tracksContainer, artist.tracks, true);
             albumsContainer.innerHTML = artist.albums.map(album => 
                 this.createAlbumCardHTML(album)
             ).join('');
             
-            recentActivityManager.addArtist(artist);
+            recentActivityManager.addArtist({ id: artist.id, name: artist.name, cover: artist.cover });
             
             // Update tab title
             document.title = `${artist.name} - Monochrome`;
         } catch (error) {
+            if (location.hash !== '#artist/' + artistId) return;
+            nameEl.textContent = 'Artist unavailable';
+            metaEl.textContent = '';
             console.error("Failed to load artist:", error);
             tracksContainer.innerHTML = albumsContainer.innerHTML = 
                 createPlaceholder(`Could not load artist details. ${error.message}`);
         }
-    }
-
-    renderApiSettings() {
-        const container = document.getElementById('api-instance-list');
-        this.api.settings.getInstances().then(instances => {
-            const cachedData = this.api.settings.getCachedSpeedTests();
-            const speeds = cachedData?.speeds || {};
-            
-            container.innerHTML = instances.map((url, index) => {
-                const speedInfo = speeds[url];
-                const speedText = speedInfo 
-                    ? (speedInfo.speed === Infinity 
-                        ? `<span style="color: var(--muted-foreground); font-size: 0.8rem;">Failed</span>` 
-                        : `<span style="color: var(--muted-foreground); font-size: 0.8rem;">${speedInfo.speed.toFixed(0)}ms</span>`)
-                    : '';
-                
-                return `
-                    <li data-index="${index}">
-                        <div style="flex: 1; min-width: 0;">
-                            <div class="instance-url">${url}</div>
-                            ${speedText}
-                        </div>
-                        <div class="controls">
-                            <button class="move-up" title="Move Up" ${index === 0 ? 'disabled' : ''}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M12 19V5M5 12l7-7 7 7"/>
-                                </svg>
-                            </button>
-                            <button class="move-down" title="Move Down" ${index === instances.length - 1 ? 'disabled' : ''}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M12 5v14M19 12l-7 7-7-7"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </li>
-                `;
-            }).join('');
-
-            const stats = this.api.getCacheStats();
-            const cacheInfo = document.getElementById('cache-info');
-            if (cacheInfo) {
-                cacheInfo.textContent = `Cache: ${stats.memoryEntries}/${stats.maxSize} entries`;
-            }
-        });
     }
 }

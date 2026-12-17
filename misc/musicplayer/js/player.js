@@ -1,7 +1,7 @@
-import { REPEAT_MODE, formatTime, getTrackArtists, getTrackTitle} from './utils.js?v=1';
+import { REPEAT_MODE, formatTime, getTrackArtists, getTrackTitle } from './utils.js?v=1';
 
 export class Player {
-    constructor(audioElement, api, quality = 'LOW') {
+    constructor(audioElement, api, quality = 'normal') {
         this.audio = audioElement;
         this.api = api;
         this.quality = quality;
@@ -11,8 +11,7 @@ export class Player {
         this.currentQueueIndex = -1;
         this.shuffleActive = false;
         this.repeatMode = REPEAT_MODE.OFF;
-        this.preloadCache = new Map();
-        this.preloadAbortController = null;
+        this.playback = null;
         this.currentTrack = null;
 
         this.setupMediaSession();
@@ -65,85 +64,85 @@ export class Player {
         this.quality = quality;
     }
 
-    async preloadNextTracks() {
-        if (this.preloadAbortController) {
-            this.preloadAbortController.abort();
-        }
-        
-        this.preloadAbortController = new AbortController();
-        const currentQueue = this.shuffleActive ? this.shuffledQueue : this.queue;
-        const tracksToPreload = [];
-        
-        for (let i = 1; i <= 2; i++) {
-            const nextIndex = this.currentQueueIndex + i;
-            if (nextIndex < currentQueue.length) {
-                tracksToPreload.push({ track: currentQueue[nextIndex], index: nextIndex });
-            }
-        }
-        
-        for (const { track } of tracksToPreload) {
-            if (this.preloadCache.has(track.id)) continue;
-            const trackTitle = getTrackTitle(track);
-            try {
-                const streamUrl = await this.api.getStreamUrl(track.id, this.quality);
-
-                
-                if (this.preloadAbortController.signal.aborted) break;
-                
-                this.preloadCache.set(track.id, streamUrl);
-            } catch (error) {
-                if (error.name !== 'AbortError') {
-                    console.debug('Failed to get stream URL for preload:', trackTitle);
-                }
-            }
-        }
+    stopPlayback() {
+        this.playback?.abort();
+        this.audio.onerror = null;
+        this.audio.pause();
+        this.audio.removeAttribute('src');
+        this.audio.load();
+        document.getElementById('lyrics-panel')?.classList.add('hidden');
     }
 
     async playTrackFromQueue() {
-        const currentQueue = this.shuffleActive ? this.shuffledQueue : this.queue;
-        if (this.currentQueueIndex < 0 || this.currentQueueIndex >= currentQueue.length) {
-            return;
-        }
+        const track = this.getCurrentQueue()[this.currentQueueIndex];
+        if (!track) return;
 
-        const track = currentQueue[this.currentQueueIndex];
+        this.stopPlayback();
+        this.playback = new AbortController();
+        const { signal } = this.playback;
         this.currentTrack = track;
-
-        const trackTitle = getTrackTitle(track); 
-        const trackArtists = getTrackArtists(track);
-        
-        document.querySelector('.now-playing-bar .cover').src = 
-            this.api.getCoverUrl(track.album?.cover, '1280');
-        document.querySelector('.now-playing-bar .title').textContent = trackTitle;
-        document.querySelector('.now-playing-bar .artist').textContent = trackArtists;
-        document.title = `${trackTitle} • ${track.artist?.name || 'Unknown'}`;
-        
+        document.getElementById('progress-fill').style.width = '0%';
+        document.getElementById('current-time').textContent = '0:00';
+        document.getElementById('total-duration').textContent = formatTime(track.duration);
         this.updatePlayingTrackIndicator();
-        this.updateMediaSession(track);
+        this.showTrack(track);
 
         try {
-            let streamUrl;
-            
-            if (this.preloadCache.has(track.id)) {
-                streamUrl = this.preloadCache.get(track.id);
-            } else {
-                const trackData = await this.api.getTrack(track.id, this.quality);
-                
-                if (trackData.originalTrackUrl) {
-                    streamUrl = trackData.originalTrackUrl;
-                } else {
-                    streamUrl = this.api.extractStreamUrlFromManifest(trackData.info.manifest);
-                }
-            }
-
-            this.audio.src = `/api/music/url=${encodeURIComponent(streamUrl)}`;
-            await this.audio.play();
-            
-            this.updateMediaSessionPlaybackState();
-            this.preloadNextTracks();
+            const song = await this.api.resolveTrack(track, signal);
+            if (signal.aborted) return;
+            this.currentTrack = song;
+            if (song !== track) this.showTrack(song);
+            await this.playSource(song, this.quality, signal);
         } catch (error) {
-            console.error(`Could not play track: ${trackTitle}`, error);
-            document.querySelector('.now-playing-bar .title').textContent = `Error: ${trackTitle}`;
-            document.querySelector('.now-playing-bar .artist').textContent = error.message || 'Could not load track';
+            if (!signal.aborted) this.showError(error);
+        }
+    }
+
+    showTrack(track) {
+        const bar = document.querySelector('.now-playing-bar');
+        bar.querySelector('.cover').src = this.api.getCoverUrl(track.album?.art || track.album?.cover);
+        bar.querySelector('.title').textContent = getTrackTitle(track);
+        bar.querySelector('.artist').textContent = getTrackArtists(track);
+        this.updateMediaSession(track);
+    }
+
+    showError(error) {
+        this.audio.onerror = null;
+        document.querySelector('.now-playing-bar .artist').textContent = error.message;
+    }
+
+    async playSource(track, quality, signal, attempt = 'initial', position = 0) {
+        const source = await this.api.source(track.id, quality, attempt, signal);
+        if (signal.aborted) return;
+
+        // A media error can fire both before play() settles and mid-song.
+        // Handle each URL only once, and retain the last successful position.
+        let failed = false;
+        const recover = async () => {
+            if (signal.aborted || failed) return;
+            failed = true;
+            this.audio.onerror = null;
+            if (source.alternate) {
+                this.showError(new Error('Playback failed. Try another track.'));
+                return;
+            }
+            const next = attempt === 'initial' ? 'fresh' : 'alternate';
+            try {
+                await this.playSource(track, quality, signal, next, this.audio.currentTime || position);
+            } catch (error) {
+                if (!signal.aborted) this.showError(error);
+            }
+        };
+
+        this.audio.onerror = recover;
+        this.audio.src = source.url;
+        if (position) this.audio.currentTime = position;
+        try {
+            await this.audio.play();
+        } catch (error) {
+            if (signal.aborted || failed || error.name === 'AbortError') return;
+            if (error.name === 'NotAllowedError') return;
+            await recover();
         }
     }
 
@@ -187,7 +186,10 @@ export class Player {
     }
 
     handlePlayPause() {
-        if (!this.audio.src) return;
+        if (!this.audio.src || this.audio.error) {
+            if (this.currentTrack) this.playTrackFromQueue();
+            return;
+        }
         
         if (this.audio.paused) {
             this.audio.play().catch(console.error);
@@ -228,8 +230,6 @@ export class Player {
             this.currentQueueIndex = this.queue.findIndex(t => t.id === currentTrack?.id);
         }
         
-        this.preloadCache.clear();
-        this.preloadNextTracks();
     }
 
     toggleRepeat() {
@@ -241,7 +241,6 @@ export class Player {
         this.queue = tracks;
         this.currentQueueIndex = startIndex;
         this.shuffleActive = false;
-        this.preloadCache.clear();
     }
 
     addToQueue(track) {
@@ -268,7 +267,15 @@ export class Player {
             this.currentQueueIndex--;
         } else if (index === this.currentQueueIndex) {
             if (currentQueue.length > 0) {
+                this.currentQueueIndex = Math.min(index, currentQueue.length - 1);
                 this.playTrackFromQueue();
+            } else {
+                this.stopPlayback();
+                this.currentQueueIndex = -1;
+                this.currentTrack = null;
+                document.querySelector('.now-playing-bar .title').textContent = 'Select a song';
+                document.querySelector('.now-playing-bar .artist').textContent = '';
+                this.updatePlayingTrackIndicator();
             }
         }
     }
@@ -307,26 +314,13 @@ export class Player {
     updateMediaSession(track) {
         if (!('mediaSession' in navigator)) return;
         
-        const artwork = [];
-        const sizes = ['1280'];
-        const coverId = track.album?.cover;
+        const cover = track.album?.art || track.album?.cover;
         const trackTitle = getTrackTitle(track);
-        
-        if (coverId) {
-            sizes.forEach(size => {
-                artwork.push({
-                    src: this.api.getCoverUrl(coverId, size),
-                    sizes: `${size}x${size}`,
-                    type: 'image/jpeg'
-                });
-            });
-        }
-        
         navigator.mediaSession.metadata = new MediaMetadata({
             title: trackTitle || 'Unknown Title',
             artist: track.artist?.name || 'Unknown Artist',
             album: track.album?.title || 'Unknown Album',
-            artwork: artwork.length > 0 ? artwork : undefined
+            artwork: cover ? [{ src: this.api.getCoverUrl(cover) }] : undefined
         });
 
         this.updateMediaSessionPlaybackState();

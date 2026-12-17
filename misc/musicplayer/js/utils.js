@@ -1,27 +1,7 @@
-// utils.js
-
-export const QUALITY = 'LOSSLESS';
-
 export const REPEAT_MODE = {
     OFF: 0,
     ALL: 1,
     ONE: 2
-};
-
-export const AUDIO_QUALITIES = {
-    HI_RES_LOSSLESS: 'HI_RES_LOSSLESS',
-    LOSSLESS: 'LOSSLESS',
-    HIGH: 'HIGH',
-    LOW: 'LOW'
-};
-
-export const QUALITY_PRIORITY = ['HI_RES_LOSSLESS', 'LOSSLESS', 'HIGH', 'LOW'];
-
-export const QUALITY_TOKENS = {
-    HI_RES_LOSSLESS: ['HI_RES_LOSSLESS', 'HIRES_LOSSLESS', 'HIRESLOSSLESS', 'HIFI_PLUS', 'HI_RES_FLAC', 'HI_RES', 'HIRES', 'MASTER', 'MASTER_QUALITY', 'MQA'],
-    LOSSLESS: ['LOSSLESS', 'HIFI'],
-    HIGH: ['HIGH', 'HIGH_QUALITY'],
-    LOW: ['LOW', 'LOW_QUALITY']
 };
 
 export const RATE_LIMIT_ERROR_MESSAGE = 'Too Many Requests. Please wait a moment and try again.';
@@ -39,7 +19,7 @@ export const formatTime = (seconds) => {
 };
 
 export const createPlaceholder = (text, isLoading = false) => {
-    return `<div class="placeholder-text ${isLoading ? 'loading' : ''}">${text}</div>`;
+    return `<div class="placeholder-text ${isLoading ? 'loading' : ''}">${escapeHTML(text)}</div>`;
 };
 
 export const trackDataStore = new WeakMap();
@@ -52,20 +32,9 @@ export const sanitizeForFilename = (value) => {
         .trim();
 };
 
-export const getExtensionForQuality = (quality) => {
-    switch (quality) {
-        case 'LOW':
-        case 'HIGH':
-            return 'm4a';
-        default:
-            return 'flac';
-    }
-};
-
-export const buildTrackFilename = (track, quality) => {
+export const buildTrackFilename = (track, mime) => {
     const template = localStorage.getItem('filename-template') || '{trackNumber} - {artist} - {title}';
-    const extension = getExtensionForQuality(quality);
-    
+    const extension = mime.startsWith('audio/webm') ? 'webm' : 'm4a';
     const data = {
         trackNumber: track.trackNumber,
         artist: track.artist?.name,
@@ -76,69 +45,12 @@ export const buildTrackFilename = (track, quality) => {
     return formatTemplate(template, data) + '.' + extension;
 };
 
-const sanitizeToken = (value) => {
-    if (!value) return '';
-    return value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
-};
-
-export const normalizeQualityToken = (value) => {
-    if (!value) return null;
-    
-    const token = sanitizeToken(value);
-    
-    for (const [quality, aliases] of Object.entries(QUALITY_TOKENS)) {
-        if (aliases.includes(token)) {
-            return quality;
-        }
-    }
-    
-    return null;
-};
-
-export const deriveQualityFromTags = (rawTags) => {
-    if (!Array.isArray(rawTags)) return null;
-    
-    const candidates = [];
-    for (const tag of rawTags) {
-        if (typeof tag !== 'string') continue;
-        const normalized = normalizeQualityToken(tag);
-        if (normalized && !candidates.includes(normalized)) {
-            candidates.push(normalized);
-        }
-    }
-    
-    return pickBestQuality(candidates);
-};
-
-export const pickBestQuality = (candidates) => {
-    let best = null;
-    let bestRank = Infinity;
-    
-    for (const candidate of candidates) {
-        if (!candidate) continue;
-        const rank = QUALITY_PRIORITY.indexOf(candidate);
-        const currentRank = rank === -1 ? Infinity : rank;
-        
-        if (currentRank < bestRank) {
-            best = candidate;
-            bestRank = currentRank;
-        }
-    }
-    
-    return best;
-};
-
-export const deriveTrackQuality = (track) => {
-    if (!track) return null;
-    
-    const candidates = [
-        deriveQualityFromTags(track.mediaMetadata?.tags),
-        deriveQualityFromTags(track.album?.mediaMetadata?.tags),
-        normalizeQualityToken(track.audioQuality)
-    ];
-    
-    return pickBestQuality(candidates);
-};
+export const escapeHTML = value => String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 
 export const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -168,7 +80,7 @@ export const getTrackArtists = (track = {}, { fallback = 'Unknown Artist' } = {}
         return track.artists.map(artist => artist?.name).join(', ');
     }
 
-    return fallback;
+    return track.artist?.name || fallback;
 };
 
 export const formatTemplate = (template, data) => {

@@ -139,13 +139,38 @@ function removeDownloadTask(trackId) {
     }, 300);
 }
 
-async function addTrackToZip(folder, track, api, quality, lyricsManager) {
-    const blob = await api.downloadBlob(track, quality);
+const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_RETRY_WAIT_SECONDS = 15 * 60;
+
+function waitSeconds(seconds) {
+    return new Promise(resolve => setTimeout(resolve, seconds * 1000));
+}
+
+async function withRateLimitRetry(fn, onWait) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (error) {
+            if (error.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) throw error;
+            const wait = error.retryAfter ?? 10;
+            if (wait > MAX_RETRY_WAIT_SECONDS) throw error;
+            onWait?.(wait);
+            await waitSeconds(wait);
+        }
+    }
+}
+
+async function addTrackToZip(folder, track, api, quality, lyricsManager, onWait) {
+    const blob = await withRateLimitRetry(() => api.downloadBlob(track, quality), onWait);
     const filename = buildTrackFilename(track, blob.type);
     folder.file(filename, blob);
     if (lyricsManager && lyricsSettings.shouldDownloadLyrics()) {
-        const lyrics = await lyricsManager.fetchLyrics(track);
-        if (lyrics) folder.file(filename.replace(/\.[^.]+$/, '.txt'), lyrics);
+        try {
+            const lyrics = await withRateLimitRetry(() => lyricsManager.fetchLyrics(track), onWait);
+            if (lyrics) folder.file(filename.replace(/\.[^.]+$/, '.txt'), lyrics);
+        } catch (error) {
+            console.warn(`Could not download lyrics for ${getTrackTitle(track)}:`, error);
+        }
     }
 }
 
@@ -161,15 +186,42 @@ export async function downloadAlbumAsZip(album, tracks, api, quality, lyricsMana
     });
     
     const notification = createBulkDownloadNotification('album', album.title, tracks.length);
+    let downloadedTracks = 0;
+    let failedTracks = 0;
+    let lastError = null;
     
     try {
+        const folder = zip.folder(folderName);
         for (let i = 0; i < tracks.length; i++) {
             const track = tracks[i];
-            updateBulkDownloadProgress(notification, i, tracks.length, getTrackTitle(track));
-            await addTrackToZip(zip.folder(folderName), track, api, quality, lyricsManager);
+            const trackTitle = getTrackTitle(track);
+            updateBulkDownloadProgress(notification, i, tracks.length, trackTitle);
+            try {
+                await addTrackToZip(folder, track, api, quality, lyricsManager, (wait) => {
+                    updateBulkDownloadProgress(
+                        notification,
+                        i,
+                        tracks.length,
+                        `Rate limited, resuming "${trackTitle}" in ${wait}s...`
+                    );
+                });
+                downloadedTracks++;
+            } catch (error) {
+                lastError = error;
+                console.error(`Failed to download track ${trackTitle}:`, error);
+                if (error.status === 429) {
+                    failedTracks += tracks.length - i;
+                    break;
+                }
+                failedTracks++;
+            }
+        }
+
+        if (downloadedTracks === 0) {
+            throw lastError || new Error('No tracks could be downloaded');
         }
         
-        updateBulkDownloadProgress(notification, tracks.length, tracks.length, 'Creating ZIP...');
+        updateBulkDownloadProgress(notification, downloadedTracks, tracks.length, 'Creating ZIP...');
         
         const zipBlob = await zip.generateAsync({ 
             type: 'blob',
@@ -186,7 +238,15 @@ export async function downloadAlbumAsZip(album, tracks, api, quality, lyricsMana
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         
-        completeBulkDownload(notification, true);
+        if (failedTracks > 0) {
+            completeBulkDownload(
+                notification,
+                false,
+                `Incomplete ZIP: ${downloadedTracks}/${tracks.length} tracks downloaded (${failedTracks} missing)`
+            );
+        } else {
+            completeBulkDownload(notification, true);
+        }
     } catch (error) {
         completeBulkDownload(notification, false, error.message);
         throw error;
@@ -202,6 +262,11 @@ export async function downloadDiscography(artist, api, quality, lyricsManager = 
 
     const totalAlbums = artist.albums.length;
     const notification = createBulkDownloadNotification('discography', artist.name, totalAlbums);
+    let downloadedTracks = 0;
+    let failedTracks = 0;
+    let failedAlbums = 0;
+    let stoppedOnRateLimit = false;
+    let lastError = null;
     
     try {
         for (let albumIndex = 0; albumIndex < artist.albums.length; albumIndex++) {
@@ -209,21 +274,74 @@ export async function downloadDiscography(artist, api, quality, lyricsManager = 
             
             updateBulkDownloadProgress(notification, albumIndex, totalAlbums, album.title);
             
+            let fullAlbum;
+            let tracks;
             try {
-                const { album: fullAlbum, tracks } = await api.getAlbum(album.id);
-                const albumFolder = formatTemplate(template, {
-                    albumTitle: fullAlbum.title,
-                    albumArtist: fullAlbum.artist?.name,
-                    year: fullAlbum.year
-                });
-                
-                const folder = zip.folder(rootFolder).folder(albumFolder);
-                for (const track of tracks) {
-                    await addTrackToZip(folder, track, api, quality, lyricsManager);
-                }
+                ({ album: fullAlbum, tracks } = await withRateLimitRetry(
+                    () => api.getAlbum(album.id),
+                    (wait) => {
+                        updateBulkDownloadProgress(
+                            notification,
+                            albumIndex,
+                            totalAlbums,
+                            `Rate limited, resuming "${album.title}" in ${wait}s...`
+                        );
+                    }
+                ));
             } catch (error) {
-                console.error(`Failed to download album ${album.title}:`, error);
+                lastError = error;
+                console.error(`Failed to load album ${album.title}:`, error);
+                if (error.status === 429) {
+                    failedAlbums += artist.albums.length - albumIndex;
+                    break;
+                }
+                failedAlbums++;
+                continue;
             }
+
+            const albumFolder = formatTemplate(template, {
+                albumTitle: fullAlbum.title,
+                albumArtist: fullAlbum.artist?.name,
+                year: fullAlbum.year
+            });
+            
+            const folder = zip.folder(rootFolder).folder(albumFolder);
+            for (let t = 0; t < tracks.length; t++) {
+                const track = tracks[t];
+                const trackTitle = getTrackTitle(track);
+                updateBulkDownloadProgress(
+                    notification,
+                    albumIndex,
+                    totalAlbums,
+                    `${album.title} (${t + 1}/${tracks.length})`
+                );
+                try {
+                    await addTrackToZip(folder, track, api, quality, lyricsManager, (wait) => {
+                        updateBulkDownloadProgress(
+                            notification,
+                            albumIndex,
+                            totalAlbums,
+                            `Rate limited, resuming "${trackTitle}" in ${wait}s...`
+                        );
+                    });
+                    downloadedTracks++;
+                } catch (error) {
+                    lastError = error;
+                    console.error(`Failed to download track ${trackTitle}:`, error);
+                    if (error.status === 429) {
+                        failedTracks += tracks.length - t;
+                        failedAlbums += artist.albums.length - albumIndex - 1;
+                        stoppedOnRateLimit = true;
+                        break;
+                    }
+                    failedTracks++;
+                }
+            }
+            if (stoppedOnRateLimit) break;
+        }
+
+        if (downloadedTracks === 0) {
+            throw lastError || new Error('No tracks could be downloaded');
         }
         
         updateBulkDownloadProgress(notification, totalAlbums, totalAlbums, 'Creating ZIP...');
@@ -243,7 +361,19 @@ export async function downloadDiscography(artist, api, quality, lyricsManager = 
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         
-        completeBulkDownload(notification, true);
+        if (failedTracks > 0 || failedAlbums > 0) {
+            const missing = [
+                failedTracks ? `${failedTracks} track(s)` : '',
+                failedAlbums ? `${failedAlbums} album(s)` : ''
+            ].filter(Boolean).join(', ');
+            completeBulkDownload(
+                notification,
+                false,
+                `Incomplete ZIP: ${downloadedTracks} downloaded, ${missing} missing`
+            );
+        } else {
+            completeBulkDownload(notification, true);
+        }
     } catch (error) {
         completeBulkDownload(notification, false, error.message);
         throw error;

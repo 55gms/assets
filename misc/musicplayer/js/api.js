@@ -39,6 +39,15 @@ function showSignIn() {
     document.body.append(overlay);
 }
 
+function parseRetryAfter(header) {
+    if (!header) return null;
+    const seconds = Number(header);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
+    const when = Date.parse(header);
+    if (!Number.isNaN(when)) return Math.max(1, Math.ceil((when - Date.now()) / 1000));
+    return null;
+}
+
 async function request(path, signal) {
     const response = await fetch('/api/music/' + path, {
         signal,
@@ -55,7 +64,8 @@ async function request(path, signal) {
     if (!response.ok) {
         const { error } = await response.json().catch(() => ({}));
         const message = response.status === 429 ? RATE_LIMIT_ERROR_MESSAGE : error || 'Music request failed';
-        throw Object.assign(new Error(message), { status: response.status });
+        const retryAfter = parseRetryAfter(response.headers.get('Retry-After'));
+        throw Object.assign(new Error(message), { status: response.status, retryAfter });
     }
     return response.json();
 }
@@ -227,7 +237,9 @@ export class MusicAPI {
             const response = await fetch(source.url, { signal, credentials: 'same-origin' });
             if (!response.ok) {
                 if (!source.alternate && [403, 404, 410].includes(response.status)) continue;
-                throw new Error('Audio download failed');
+                const retryAfter = parseRetryAfter(response.headers.get('Retry-After'));
+                const message = response.status === 429 ? RATE_LIMIT_ERROR_MESSAGE : 'Audio download failed';
+                throw Object.assign(new Error(message), { status: response.status, retryAfter });
             }
             if (!response.body || !onProgress) return response.blob();
 
@@ -244,6 +256,7 @@ export class MusicAPI {
             }
             return new Blob(chunks, { type: source.mime });
         }
+        throw new Error('Audio download failed');
     }
 
     async downloadTrack(track, quality, options) {

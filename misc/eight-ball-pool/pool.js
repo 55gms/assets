@@ -2,21 +2,27 @@ import {
   W,
   H,
   border,
-  group,
+  targets as legalTargets,
+  TICK,
   angleTo,
   distance,
   rack,
   canPlace,
   step,
-  planShot,
+  startShot,
+  finishShot,
 } from "./table.js";
+import { planShot } from "./aim.js";
+import { setupOnline } from "./online.js";
 import { render, sprites } from "./draw.js";
 
 const $ = (id) => document.getElementById(id);
 const table = $("table"),
   power = $("power"),
   shoot = $("shoot");
-const menu = document.querySelector("dialog");
+const menu = $("game");
+const online = setupOnline(receive, () => newGame(false));
+let elapsed = 0;
 const status = $("status");
 const portrait = matchMedia("(max-aspect-ratio: 4/5)");
 let balls, names, groups, player, phase, angle, shot, cpuWait, result;
@@ -42,24 +48,20 @@ function sound(hz, strength) {
   tone.start(t);
   tone.stop(t + 0.2);
 }
+$("lobby").addEventListener("click", enableAudio, { once: true });
 $("sound").onclick = () => {
   muted = !muted;
   $("sound").setAttribute("aria-pressed", String(!muted));
 };
 
 function targets(i = player) {
-  const left = balls.filter(
-    (b) =>
-      b.n && !b.down && b.n !== 8 && (!groups[i] || groups[i] === group(b.n)),
-  );
-  return left.length ? left : [balls[8]];
+  return legalTargets(balls, groups[i]);
 }
 
 function draw() {
-  const aim =
-    phase === "aim" || phase === "cpu"
-      ? { angle, power: Number(power.value), targets: targets() }
-      : null;
+  const aim = ["aim", "cpu", "watch"].includes(phase)
+    ? { angle, power: Number(power.value), targets: targets() }
+    : null;
   render(table, balls, aim, phase === "place");
 }
 
@@ -91,7 +93,13 @@ function update(message) {
   power.disabled = phase !== "aim";
   shoot.disabled = !["aim", "place", "over"].includes(phase);
   shoot.textContent =
-    phase === "over" ? "Replay" : phase === "place" ? "Place" : "Shoot";
+    phase === "over"
+      ? online.active
+        ? "Rematch"
+        : "Replay"
+      : phase === "place"
+        ? "Place"
+        : "Shoot";
   table.style.cursor =
     phase === "aim" ? "crosshair" : phase === "place" ? "move" : "default";
   draw();
@@ -101,9 +109,20 @@ function setPower(value) {
   power.value = Math.round(value);
   document.querySelector("output").textContent = power.value + "%";
 }
+let preview;
+function aimChanged() {
+  draw();
+  if (online.active && phase === "aim" && !preview) {
+    preview = setTimeout(() => {
+      preview = null;
+      if (online.active && phase === "aim")
+        online.send("aim", { angle, power: Number(power.value) });
+    }, 65);
+  }
+}
 power.oninput = () => {
   setPower(power.value);
-  draw();
+  aimChanged();
 };
 
 function newGame(local) {
@@ -119,29 +138,17 @@ function newGame(local) {
   update("Tap the table to aim, then shoot to break.");
 }
 
-function beginTurn(reason, ballInHand = false) {
-  const cue = balls[0];
-  const cpu = names[player] === "Computer";
-  if (ballInHand) {
-    cue.down = false;
-    // Search from the head spot for a free placement after a foul.
-    for (let i = 0; i < 16; i++) {
-      const spot = { x: 250 + (i % 8) * 64, y: 250 + Math.floor(i / 8) * 64 };
-      if (canPlace(balls, spot)) {
-        Object.assign(cue, spot);
-        break;
-      }
-    }
-    if (!cpu) {
-      phase = "place";
-      const who = names[player] === "You" ? "" : names[player] + ", ";
-      update(
-        reason + " · " + who + "tap to move the cue ball, then press Place.",
-      );
-      return;
-    }
+function beginTurn(turn) {
+  const { reason } = turn;
+  player = turn.player;
+  phase = turn.phase;
+  result = "";
+  if (phase === "over") {
+    result = names[player] === "You" ? "You win!" : names[player] + " wins!";
+    update(result + " · " + reason);
+    return;
   }
-  if (cpu) {
+  if (names[player] === "Computer") {
     const plan = planShot(balls, targets());
     phase = "cpu";
     cpuWait = 1.15;
@@ -150,73 +157,94 @@ function beginTurn(reason, ballInHand = false) {
     update(reason + " · Computer is aiming…");
     return;
   }
-  phase = "aim";
+  const watching = online.active && player !== online.seat;
+  if (phase === "place") {
+    if (watching) {
+      phase = "wait";
+      update(reason + " · Opponent is placing the cue ball.");
+      return;
+    }
+    const who = names[player] === "You" ? "" : names[player] + ", ";
+    update(
+      reason + " · " + who + "tap to move the cue ball, then press Place.",
+    );
+    return;
+  }
+  const cue = balls[0];
   const nearest = targets().sort(
     (a, b) => distance(cue, a) - distance(cue, b),
   )[0];
   angle = angleTo(cue, nearest);
-  setPower(48);
-  update(
-    reason +
-      " · " +
-      (player === 0 && names[0] === "You"
-        ? "Your turn"
-        : names[player] + " to shoot"),
-  );
+  setPower(reason === "Break" ? 85 : 48);
+  if (watching) phase = "watch";
+  const action =
+    names[player] === "You" ? "Your turn" : names[player] + " to shoot";
+  update(reason + " · " + action);
 }
 
-function strike() {
+function enableAudio() {
   if (!muted && window.AudioContext) {
     audio ??= new AudioContext();
     if (audio.state === "suspended") audio.resume();
   }
+}
+
+function strike() {
   sound(480, 1);
-  // Eligibility is fixed at impact. Potting the last solid or stripe
-  // does not legalize the 8 on that same shot.
-  shot = { first: null, potted: [], legal: targets().map((b) => b.n) };
+  shot = startShot(balls, groups[player], angle, Number(power.value));
+  elapsed = 0;
   phase = "rolling";
-  const speed = 16 * power.value;
-  balls[0].vx = Math.cos(angle) * speed;
-  balls[0].vy = Math.sin(angle) * speed;
   update(names[player] === "You" ? "Your shot" : names[player] + "’s shot");
 }
 
-function finishShot() {
-  const { first, potted, legal } = shot;
-  const foul = potted.includes(0)
-    ? "Scratch"
-    : !first
-      ? "No contact"
-      : !legal.includes(first)
-        ? "Wrong ball first"
-        : "";
-  if (potted.includes(8)) {
-    const loss = foul || !legal.includes(8);
-    if (loss) player = 1 - player;
-    phase = "over";
-    result = names[player] === "You" ? "You win!" : names[player] + " wins!";
-    update(
-      result +
-        (loss ? " · " + (foul || "8 ball sunk early") : " · 8 ball sunk"),
-    );
-    return;
+function receive(m) {
+  switch (m.t) {
+    case "state":
+      balls = m.balls;
+      groups = m.groups;
+      names = m.seat === 0 ? ["You", "Opponent"] : ["Opponent", "You"];
+      beginTurn(m);
+      break;
+    case "aim":
+    case "shot":
+      angle = m.angle;
+      setPower(m.power);
+      if (m.t === "shot") strike();
+      else draw();
+      break;
+    case "rematch":
+      status.textContent = result + " · Opponent wants a rematch.";
+      break;
   }
-  if (!foul && potted.length && !groups[player]) {
-    groups[player] = group(potted[0]);
-    groups[1 - player] = groups[player] === "Solids" ? "Stripes" : "Solids";
-  }
-  const keep = !foul && potted.some((n) => legal.includes(n));
-  if (!keep) player = 1 - player;
-  beginTurn(foul || (keep ? "Nice shot" : "Turn over"), !!foul);
 }
 
 shoot.onclick = () => {
+  enableAudio();
+  if (online.active) {
+    if (phase === "over") {
+      online.send("rematch");
+      shoot.disabled = true;
+      status.textContent = result + " · Waiting for opponent…";
+    } else {
+      if (phase === "place")
+        online.send("place", { x: balls[0].x, y: balls[0].y });
+      else if (phase === "aim")
+        online.send("shoot", { angle, power: Number(power.value) });
+      phase = "wait";
+      update("Sending move…");
+    }
+    return;
+  }
   if (phase === "over") newGame(names[1] !== "Computer");
-  else if (phase === "place") beginTurn("Cue ball placed");
+  else if (phase === "place")
+    beginTurn({ player, phase: "aim", reason: "Cue ball placed" });
   else if (phase === "aim") strike();
 };
 $("menu").onclick = () => {
-  $("heading").textContent = result || "New game";
+  $("heading").textContent =
+    result || (online.active ? "Online match" : "New game");
+  for (const id of ["cpu", "local", "playOnline"]) $(id).hidden = online.active;
+  $("leave").hidden = !online.active;
   menu.showModal();
 };
 $("close").onclick = () => menu.close();
@@ -224,6 +252,7 @@ $("cpu").onclick = () => newGame(false);
 $("local").onclick = () => newGame(true);
 
 function point(event) {
+  if (!["place", "aim"].includes(phase)) return;
   const rect = table.getBoundingClientRect();
   const u = (event.clientX - rect.left) / rect.width;
   const v = (event.clientY - rect.top) / rect.height;
@@ -236,7 +265,7 @@ function point(event) {
   } else if (phase === "aim" && distance(balls[0], p) > 3) {
     angle = angleTo(balls[0], p);
   }
-  draw();
+  aimChanged();
 }
 table.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return;
@@ -248,7 +277,7 @@ table.onpointermove = (e) => {
 };
 
 window.addEventListener("keydown", (e) => {
-  if (menu.open || !["aim", "place"].includes(phase)) return;
+  if ($("lobby").open || menu.open || !["aim", "place"].includes(phase)) return;
   if (e.code === "Space" && e.target.tagName !== "BUTTON") {
     e.preventDefault();
     if (!e.repeat) shoot.click();
@@ -268,7 +297,7 @@ window.addEventListener("keydown", (e) => {
     angle += x * (e.shiftKey ? 0.001 : 0.006);
     setPower(Number(power.value) - y * 2);
   }
-  draw();
+  aimChanged();
 });
 window.addEventListener("resize", draw);
 
@@ -276,18 +305,18 @@ let previous = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - previous) / 1000);
   previous = now;
-  if (!menu.open) {
+  if (online.active || (!menu.open && !$("lobby").open)) {
     if (phase === "cpu") {
       cpuWait -= dt;
       if (cpuWait <= 0) strike();
     } else if (phase === "rolling") {
-      // Small substeps keep even a full-power break below a ball radius.
-      const count = Math.ceil(dt * 240);
-      for (let i = 0; i < count; i++) {
-        if (!step(balls, dt / count, shot, sound)) {
-          finishShot();
-          break;
-        }
+      elapsed += dt;
+      while (elapsed >= TICK) {
+        elapsed -= TICK;
+        if (step(balls, TICK, shot, sound)) continue;
+        if (online.active) phase = "wait";
+        else beginTurn(finishShot(balls, groups, player, shot));
+        break;
       }
       draw();
     }

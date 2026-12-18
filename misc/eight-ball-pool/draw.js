@@ -1,4 +1,5 @@
-import { W, H, R, border, pockets, angleTo, offset, trace } from "./table.js";
+import { trace } from "./aim.js";
+import { W, H, R, border, pockets, angleTo, offset } from "./table.js";
 
 const colors = [
   "#fff9e6",

@@ -1,3 +1,4 @@
+import { logo, conductor, playingCard as card } from "./pixels.js";
 import * as sound from "./sound.js";
 const $ = (s) => document.querySelector(s);
 const board = $("#board"),
@@ -15,7 +16,35 @@ let stake = Math.min(10, Math.floor(bank)),
   house = [],
   hidden = false,
   active = -1;
-const ranks = "A 2 3 4 5 6 7 8 9 10 J Q K".split(" ");
+$("h1").append(logo());
+const host = conductor(true),
+  dealerSprite = conductor();
+$("#host").append(host.canvas);
+$("#porter").append(dealerSprite.canvas);
+let tick = 0,
+  expression = 0;
+setInterval(() => {
+  if (calm.matches || ticket.open || document.hidden) return;
+  tick++;
+  if (main.hidden) host.frame(tick, 0);
+  else dealerSprite.frame(tick, expression);
+}, 125);
+for (const [x, y] of [
+  [39, 19],
+  [52, 24],
+  [61, 17],
+  [71, 29],
+  [76, 20],
+  [66, 43],
+  [44, 47],
+  [57, 52],
+  [81, 56],
+]) {
+  const glint = document.createElement("i");
+  glint.style.cssText =
+    "left:" + x + "%;top:" + y + "%;animation-delay:-" + x / 7 + "s";
+  $("#lights").append(glint);
+}
 const value = (c) => Math.min(10, (c % 13) + 1);
 function score(cards) {
   const low = cards.reduce((s, c) => s + value(c), 0);
@@ -38,33 +67,8 @@ function money() {
 }
 function say(line, mood = 0) {
   $("#quip").textContent = line;
-  $("#porter").style.backgroundPositionX = mood * 50 + "%";
-}
-function card(c) {
-  const el = document.createElement("div");
-  el.className = "card";
-  if (c === null) {
-    el.classList.add("back");
-    el.setAttribute("aria-label", "Face down");
-    return el;
-  }
-  const suit = Math.floor(c / 13),
-    rank = ranks[c % 13];
-  const shape = [
-    "M12 1 22 12 12 23 2 12Z",
-    "M12 22C-12 7 7 -4 12 6 17 -4 36 7 12 22Z",
-    "M12 1C-9 16 7 21 11 15L8 23H16L13 15C17 21 33 16 12 1Z",
-    "M8 10A5.3 5.3 0 1 1 16 10A5 5 0 1 1 13 16L16 23H8L11 16A5 5 0 1 1 8 10Z",
-  ][suit];
-  if (suit < 2) el.classList.add("ruby");
-  el.setAttribute(
-    "aria-label",
-    rank + " of " + ["diamonds", "hearts", "spades", "clubs"][suit],
-  );
-  const pip = '<svg viewBox="0 0 24 24"><path d="' + shape + '"/></svg>';
-  const corner = "<b>" + rank + pip + "</b>";
-  el.innerHTML = corner + pip + corner;
-  return el;
+  expression = mood;
+  dealerSprite.frame(calm.matches ? 0 : tick, mood);
 }
 function row(cards, label, selected = false, down = false) {
   const el = document.createElement("section");
@@ -84,7 +88,7 @@ function row(cards, label, selected = false, down = false) {
     );
     face.style.left =
       "calc(50% + " + (i - (cards.length - 1) / 2) * spread + "%)";
-    face.style.rotate = (i - (cards.length - 1) / 2) * 3 + "deg";
+
     el.append(face);
   });
   return el;
@@ -117,12 +121,17 @@ async function draw(cards) {
   parent.lastChild.classList.add("slide");
   await wait(350);
 }
+const shortcuts = { Hit: "H", Stand: "S", Double: "D", Split: "P" };
 function choose(options) {
   return new Promise((resolve) => {
     actions.replaceChildren();
     for (const [label, style, disabled] of options) {
       const b = document.createElement("button");
       b.textContent = label;
+      if (shortcuts[label]) {
+        b.setAttribute("aria-keyshortcuts", shortcuts[label]);
+        b.title = label + " (" + shortcuts[label] + ")";
+      }
       b.className = style || "";
       b.disabled = !!disabled;
       b.onclick = () => {
@@ -166,7 +175,7 @@ async function playHands() {
     if (hands.length === 2 && value(h.cards[0]) === 1) continue;
     while (total(h.cards) < 21) {
       render();
-      say(total(h.cards) >= 17 ? "Feeling immortal?" : "Your call.");
+      say(total(h.cards) >= 17 ? "One more stop?" : "Your call.");
       message(hands.length === 2 ? "Hand " + (active + 1) + " of 2" : "");
       const canRaise = h.cards.length === 2 && bank >= h.bet;
       const choice = await choose([
@@ -206,7 +215,7 @@ async function round() {
   hidden = true;
   active = -1;
   message("");
-  say("Next stop, twenty-one.");
+  say("Next stop, 21.");
   for (let i = 0; i < 2; i++) {
     await draw(hands[0].cards);
     await draw(house);
@@ -268,9 +277,33 @@ async function round() {
               : hands[0].outcome;
   message(title + (net ? "  " + (net > 0 ? "+" : "") + net : ""), "stamp");
   sound.chime(net);
-  if (net > 0) say("You took my last rib!", 1);
-  else if (net < 0) say("Dead easy.", 2);
-  else say("Even in the afterlife.");
+  if (net > 0 && !calm.matches) {
+    for (let i = 0; i < 14; i++) {
+      const spark = document.createElement("i");
+      spark.className = "spark";
+      main.append(spark);
+      const angle = (i * Math.PI) / 7;
+      const burst = spark.animate(
+        [
+          { transform: "translate(0,0)" },
+          {
+            transform:
+              "translate(" +
+              Math.round(30 * Math.cos(angle)) +
+              "vmin," +
+              Math.round(19 * Math.sin(angle)) +
+              "vmin)",
+            opacity: 0,
+          },
+        ],
+        { duration: 650, easing: "steps(9,end)" },
+      );
+      burst.onfinish = () => spark.remove();
+    }
+  }
+  if (net > 0) say(natural ? "A perfect ticket!" : "There goes my fare!", 1);
+  else if (net < 0) say("Boo. I win!", 2);
+  else say("Same train, same seat.");
 }
 async function run() {
   running = true;
@@ -305,7 +338,7 @@ board.onclick = () => {
   if (!running) run();
 };
 function modal(rules) {
-  $("#heading").textContent = rules ? "House rules" : "Signal stop";
+  $("#heading").textContent = rules ? "House rules" : "Paused";
   $("article").hidden = !rules;
   $("#resume").textContent = rules ? "Back" : "Resume";
   $("#ticket [data-rules]").hidden = rules;
@@ -330,7 +363,29 @@ $("#exit").onclick = () => {
   station(true);
 };
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !main.hidden && !ticket.open) {
+  if (ticket.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+  if (e.key.startsWith("Arrow")) {
+    const choices = Array.from(
+      document.querySelectorAll(
+        main.hidden ? "nav button:enabled" : "footer button:enabled",
+      ),
+    );
+    if (!choices.length) return;
+    e.preventDefault();
+    const current = choices.indexOf(document.activeElement);
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+    choices[
+      current < 0 ? 0 : (current + step + choices.length) % choices.length
+    ].focus();
+    return;
+  }
+  if (main.hidden) return;
+  const action = Array.from(actions.children).find(
+    (button) =>
+      button.getAttribute("aria-keyshortcuts") === e.key.toUpperCase(),
+  );
+  if (action) action.click();
+  if (e.key === "Escape") {
     e.preventDefault();
     modal(false);
   }
@@ -354,7 +409,7 @@ $("#audio").onclick = () => {
 };
 audio();
 Promise.allSettled(
-  ["express", "logo", "felt", "porter", "reverse"].map((name) => {
+  ["express", "felt"].map((name) => {
     const img = new Image();
     img.src = name + ".webp";
     return img.decode();

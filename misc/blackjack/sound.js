@@ -26,8 +26,8 @@ function note(freq, end, duration, delay = 0, volume = 0.07, type = "sine") {
   osc.stop(start + duration);
 }
 export function click() {
-  note(1350, 980, 0.08);
-  note(2280, 2230, 0.13, 0.028, 0.035);
+  note(784, 784, 0.06, 0, 0.03, "square");
+  note(1046, 1046, 0.09, 0.045, 0.02, "square");
 }
 export function deal() {
   if (!ctx || !enabled) return;
@@ -59,7 +59,7 @@ export function chime(net) {
   const tones =
     net > 0 ? [523, 659, 784, 1046] : net < 0 ? [294, 220, 147] : [440, 440];
   tones.forEach((f, i) => {
-    note(f, f, 0.55, i * 0.11, 0.09);
-    note(2.01 * f, 2 * f, 0.25, i * 0.11, 0.03);
+    note(f, f, 0.4, i * 0.11, 0.045, "triangle");
+    note(2.01 * f, 2 * f, 0.25, i * 0.11, 0.012, "square");
   });
 }

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 162 64" fill-rule="evenodd">
+  <defs>
+    <linearGradient id="ivory" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".53" stop-color="#fff8da"/>
+      <stop offset=".53" stop-color="#ffdf9a"/>
+      <stop offset="1" stop-color="#ffc46a"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff788"/>
+      <stop offset=".5" stop-color="#ffcb33"/>
+      <stop offset=".5" stop-color="#ff9e24"/>
+      <stop offset="1" stop-color="#ff701b"/>
+    </linearGradient>
+    <path id="ball" d="M0 0H18V2H21V4H23V10H21V12H19V13H22V15H24V22H22V24H19V26H0ZM8 5V10H15V5ZM8 15V21H16V15Z
+    M26 26V6H28V3H31V0H46V3H49V6H51V26H43V19H34V26ZM34 6V13H43V6Z
+    M54 0H62V19H74V26H54ZM77 0H85V19H97V26H77Z"/>
+    <path id="pool" d="M0 0H19V2H22V4H24V15H22V17H19V19H8V26H0ZM8 6V13H16V6Z
+    M27 4H29V2H32V0H47V2H50V4H52V22H50V24H47V26H32V24H29V22H27ZM35 6V20H44V6Z
+    M55 4H57V2H60V0H75V2H78V4H80V22H78V24H75V26H60V24H57V22H55ZM63 6V20H72V6Z
+    M83 0H91V19H103V26H83Z"/>
+    <g id="type"><use href="#ball"/><use href="#pool" y="29"/></g>
+    <path id="spark" d="M0 -6H1V-3H2V-1H5V1H2V3H1V6H-1V3H-2V1H-5V-1H-2V-3H-1V-6Z"/>
+  </defs>
+  <g transform="translate(58 2) skewX(-10)" stroke-linejoin="round">
+    <use href="#type" y="4" stroke="#08091d" stroke-width="5"/>
+    <use href="#type" y="2" fill="#b13627" stroke="#08091d" stroke-width="4"/>
+    <use href="#type" y="2" fill="#a72e27"/>
+    <use href="#ball" fill="url(#ivory)"/>
+    <use href="#pool" y="29" fill="url(#gold)"/>
+  </g>
+  <g transform="translate(27 30) rotate(-15)">
+    <circle r="26" fill="#08091d" stroke="#08091d" stroke-width="3"/>
+    <circle r="24.7" fill="#101128" stroke="#ffb241" stroke-width="1.7"/>
+    <path fill="#3b4267" d="M-22 1A22 22 0 0 1 22 -1Q8 -16 -22 1"/>
+    <path fill="#060719" d="M-23 2Q-8 25 23 2A23 23 0 0 1 -23 2"/>
+    <circle cx="2" cy="1" r="15" fill="url(#ivory)"/>
+    <path fill="#110d23" d="M-4 -9H8V-7H10V-1H8V1H10V3H11V9H9V11H-5V9H-7V3H-6V1H-4V-1H-6V-7H-4ZM-1 -5V-1H5V-5ZM-1 3V7H5V3Z"/>
+    <path fill="#fff" d="M-17 -9V-13H-14V-16H-10V-18H-5V-15H-9V-13H-12V-9Z"/>
+  </g>
+  <use href="#spark" x="6" y="9" fill="#fff9be"/>
+  <use href="#spark" x="149" y="10" fill="#ffcf41"/>
+  <use href="#spark" x="40" y="56" fill="#fff"/>
+</svg>

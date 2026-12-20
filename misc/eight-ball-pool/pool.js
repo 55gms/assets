@@ -14,14 +14,26 @@ import {
 } from "./table.js";
 import { planShot } from "./aim.js";
 import { setupOnline } from "./online.js";
-import { render, sprites } from "./draw.js";
+import { render, sprites, pocketBall, hasDrops, clearDrops } from "./draw.js";
 
 const $ = (id) => document.getElementById(id);
 const table = $("table"),
   power = $("power"),
   shoot = $("shoot");
 const menu = $("game");
-const online = setupOnline(receive, () => newGame(false));
+const home = $("home");
+const match = document.querySelector("main");
+const rules = $("rules");
+const online = setupOnline(receive, showTitle);
+
+// The game's base points at the CDN. Resolve sprite references against the page.
+for (const use of document.querySelectorAll("use[data-icon]")) {
+  use.setAttribute("href", new URL("#" + use.dataset.icon, location.href).href);
+}
+const sounds = document.querySelectorAll(".sound");
+const rival = "Lucky";
+const icons = sprites.map((sprite) => sprite.toDataURL());
+let vsComputer = false;
 let elapsed = 0;
 const status = $("status");
 const portrait = matchMedia("(max-aspect-ratio: 4/5)");
@@ -49,46 +61,64 @@ function sound(hz, strength) {
   tone.stop(t + 0.2);
 }
 $("lobby").addEventListener("click", enableAudio, { once: true });
-$("sound").onclick = () => {
-  muted = !muted;
-  $("sound").setAttribute("aria-pressed", String(!muted));
-};
+for (const button of sounds) {
+  button.onclick = () => {
+    muted = !muted;
+    for (const control of sounds)
+      control.setAttribute("aria-pressed", String(!muted));
+    enableAudio();
+    sound(720, 0.5);
+  };
+}
 
 function targets(i = player) {
   return legalTargets(balls, groups[i]);
 }
 
 function draw() {
+  if (match.hidden) return;
   const aim = ["aim", "cpu", "watch"].includes(phase)
     ? { angle, power: Number(power.value), targets: targets() }
     : null;
-  render(table, balls, aim, phase === "place");
+  render(table, balls, aim, phase === "place", portrait.matches);
 }
 
 function update(message) {
   status.textContent = message;
+  const winner = $("winner");
+  winner.hidden = phase !== "over";
+  if (!winner.hidden) {
+    winner.classList.toggle("first", player === 0);
+    winner.querySelector("strong").textContent = result;
+  }
   for (const [i, id] of ["left", "right"].entries()) {
     const panel = $(id);
     panel.classList.toggle("active", i === player);
+    if (i === player) panel.setAttribute("aria-current", "true");
+    else panel.removeAttribute("aria-current");
     const name = document.createElement("strong");
     name.textContent = names[i];
+    const remaining = groups[i] ? targets(i) : [];
+    const onEight = remaining[0]?.n === 8;
     const label = document.createElement("small");
-    label.textContent = groups[i]
-      ? targets(i)[0].n === 8
-        ? "8 ball"
-        : groups[i]
-      : "Open table";
-    panel.replaceChildren(name, label);
-    if (groups[i]) {
-      const row = document.createElement("div");
-      for (const b of targets(i)) {
-        const icon = document.createElement("img");
-        icon.src = sprites[b.n].toDataURL();
-        icon.alt = String(b.n);
-        row.append(icon);
+    label.textContent = onEight ? "8 ball" : groups[i] || "Open table";
+    const row = document.createElement("div");
+    row.className = "balls";
+    // Leave a hole in the rack for each ball that's been sunk.
+    for (let slot = 0; slot < 7; slot++) {
+      const ball = remaining.find((b) =>
+        b.n === 8 ? slot === 3 : (b.n - 1) % 8 === slot,
+      );
+      if (!ball) {
+        row.append(document.createElement("i"));
+        continue;
       }
-      panel.append(row);
+      const icon = document.createElement("img");
+      icon.src = icons[ball.n];
+      icon.alt = String(ball.n);
+      row.append(icon);
     }
+    panel.querySelector(".score").replaceChildren(name, label, row);
   }
   power.disabled = phase !== "aim";
   shoot.disabled = !["aim", "place", "over"].includes(phase);
@@ -107,6 +137,10 @@ function update(message) {
 
 function setPower(value) {
   power.value = Math.round(value);
+  power.style.setProperty(
+    "--power",
+    ((power.value - power.min) / (power.max - power.min)) * 100 + "%",
+  );
   document.querySelector("output").textContent = power.value + "%";
 }
 let preview;
@@ -125,10 +159,31 @@ power.oninput = () => {
   aimChanged();
 };
 
-function newGame(local) {
+function showTitle() {
   menu.close();
+  rules.close();
+  clearDrops();
+  phase = "title";
+  match.hidden = true;
+  home.hidden = false;
+  $("cpu").focus({ preventScroll: true });
+}
+
+function enterTable() {
+  clearDrops();
+  menu.close();
+  home.hidden = true;
+  match.hidden = false;
+  table.focus({ preventScroll: true });
+}
+
+function newGame(local) {
+  enterTable();
+  enableAudio();
+  sound(580, 0.55);
   balls = rack();
-  names = local ? ["Player 1", "Player 2"] : ["You", "Computer"];
+  vsComputer = !local;
+  names = local ? ["Player 1", "Player 2"] : ["You", rival];
   groups = [null, null];
   player = 0;
   phase = "aim";
@@ -148,13 +203,13 @@ function beginTurn(turn) {
     update(result + " · " + reason);
     return;
   }
-  if (names[player] === "Computer") {
+  if (vsComputer && player === 1) {
     const plan = planShot(balls, targets());
     phase = "cpu";
     cpuWait = 1.15;
     angle = plan.angle;
     setPower(plan.power);
-    update(reason + " · Computer is aiming…");
+    update(reason + " · " + rival + " is aiming…");
     return;
   }
   const watching = online.active && player !== online.seat;
@@ -200,6 +255,8 @@ function strike() {
 function receive(m) {
   switch (m.t) {
     case "state":
+      if (match.hidden || m.reason === "Break") enterTable();
+      vsComputer = false;
       balls = m.balls;
       groups = m.groups;
       names = m.seat === 0 ? ["You", "Opponent"] : ["Opponent", "You"];
@@ -235,19 +292,22 @@ shoot.onclick = () => {
     }
     return;
   }
-  if (phase === "over") newGame(names[1] !== "Computer");
+  if (phase === "over") newGame(!vsComputer);
   else if (phase === "place")
     beginTurn({ player, phase: "aim", reason: "Cue ball placed" });
   else if (phase === "aim") strike();
 };
 $("menu").onclick = () => {
   $("heading").textContent =
-    result || (online.active ? "Online match" : "New game");
-  for (const id of ["cpu", "local", "playOnline"]) $(id).hidden = online.active;
+    result || (online.active ? "Online match" : "Game menu");
+  $("again").hidden = $("title").hidden = online.active;
   $("leave").hidden = !online.active;
   menu.showModal();
 };
 $("close").onclick = () => menu.close();
+$("again").onclick = () => newGame(!vsComputer);
+$("title").onclick = showTitle;
+$("how").onclick = $("rulesButton").onclick = () => rules.showModal();
 $("cpu").onclick = () => newGame(false);
 $("local").onclick = () => newGame(true);
 
@@ -277,7 +337,19 @@ table.onpointermove = (e) => {
 };
 
 window.addEventListener("keydown", (e) => {
-  if ($("lobby").open || menu.open || !["aim", "place"].includes(phase)) return;
+  if ($("lobby").open || menu.open || rules.open) return;
+  if (!home.hidden) {
+    const buttons = Array.from(home.querySelectorAll("nav button"));
+    const i = buttons.indexOf(document.activeElement);
+    if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      const next = i < 0 ? 0 : i + (e.key === "ArrowUp" ? -1 : 1);
+      buttons[(next + buttons.length) % buttons.length].focus();
+    }
+    return;
+  }
+  if (e.key === "Escape") return $("menu").click();
+  if (!["aim", "place"].includes(phase)) return;
   if (e.code === "Space" && e.target.tagName !== "BUTTON") {
     e.preventDefault();
     if (!e.repeat) shoot.click();
@@ -313,15 +385,19 @@ function frame(now) {
       elapsed += dt;
       while (elapsed >= TICK) {
         elapsed -= TICK;
-        if (step(balls, TICK, shot, sound)) continue;
+        const before = shot.potted.length;
+        const rolling = step(balls, TICK, shot, sound);
+        for (let i = before; i < shot.potted.length; i++)
+          pocketBall(balls[shot.potted[i]]);
+        if (rolling) continue;
         if (online.active) phase = "wait";
         else beginTurn(finishShot(balls, groups, player, shot));
         break;
       }
       draw();
     }
+    if (phase !== "rolling" && hasDrops()) draw();
   }
   requestAnimationFrame(frame);
 }
-newGame(false);
 requestAnimationFrame(frame);

@@ -1,5 +1,15 @@
 import { trace } from "./aim.js";
-import { W, H, R, border, pockets, angleTo, offset } from "./table.js";
+import {
+  W,
+  H,
+  R,
+  CORNER,
+  SIDE,
+  border,
+  pockets,
+  angleTo,
+  offset,
+} from "./table.js";
 
 const colors = [
   "#fff9e6",
@@ -120,8 +130,8 @@ function makeTable(portrait) {
     c.save();
     c.translate(x, y);
     c.rotate(rotation);
-    const a = sideStart ? 23 : 32,
-      b = length - (sideEnd ? 23 : 32);
+    const a = (sideStart ? SIDE : CORNER) - 10,
+      b = length - (sideEnd ? SIDE : CORNER) + 10;
     c.fillStyle = gradient(
       c,
       [0, -41],
@@ -204,10 +214,17 @@ function makeTable(portrait) {
 function makeBall(n) {
   const c = layer(2 * R, 2 * R, 4);
   c.translate(R, R);
-  const color = colors[n > 8 ? n - 8 : n];
   circle(c, 0, 0, R, "#0d1023");
-  circle(c, 0, 0, R - 1, n > 8 ? colors[0] : color);
+  circle(c, 0, 0, R - 1);
   c.clip();
+  paintFace(c, n);
+  glaze(c);
+  return c.canvas;
+}
+function paintFace(c, n) {
+  const color = colors[n > 8 ? n - 8 : n];
+  c.fillStyle = n > 8 ? colors[0] : color;
+  c.fillRect(-R, -R, R * 2, R * 2);
   if (n > 8) {
     c.fillStyle = color;
     c.fillRect(-R, -8, R * 2, 16);
@@ -218,7 +235,17 @@ function makeBall(n) {
     c.textAlign = "center";
     c.font = "bold " + (n >= 10 ? 11 : 13) + "px Arial";
     c.fillText(n, 0, 4);
+  } else {
+    // Chalk marks make cue-ball rotation visible, even on a draw shot.
+    for (const [x, y] of [
+      [-6, 3],
+      [6, 3],
+      [0, -7],
+    ])
+      circle(c, x, y, 1.55, "#c83836");
   }
+}
+function glaze(c) {
   const gloss = c.createRadialGradient(-4, -6, 2, 0, 0, R);
   gloss.addColorStop(0, "#ffffff18");
   gloss.addColorStop(0.44, "#ffffff00");
@@ -228,7 +255,6 @@ function makeBall(n) {
   c.fillStyle = "#fffde4cc";
   c.fillRect(-8, -9, 3, 3);
   c.fillRect(-6, -11, 4, 2);
-  return c.canvas;
 }
 
 export const sprites = colors
@@ -237,6 +263,106 @@ export const sprites = colors
 let surface, rotated;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const drops = [];
+// Track two local axes per ball, rotating by its actual surface speed.
+// Keep orientation out of the shared state so rendering can't affect play.
+const axes = new WeakMap();
+export function advanceRoll(balls, dt) {
+  if (reducedMotion.matches) return;
+  for (const b of balls) {
+    if (b.down || !(b.rx || b.ry || b.side)) {
+      axes.delete(b);
+      continue;
+    }
+    if (!axes.has(b))
+      axes.set(b, [
+        [1, 0, 0],
+        [0, 1, 0],
+      ]);
+    const speed = Math.hypot(b.rx, b.ry, b.side);
+    const x = -b.ry / speed,
+      y = b.rx / speed,
+      z = b.side / speed;
+    const angle = (speed * dt) / R,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    for (const axis of axes.get(b)) {
+      const [i, j, k] = axis;
+      const along = (x * i + y * j + z * k) * (1 - cos);
+      axis[0] = i * cos + (y * k - z * j) * sin + x * along;
+      axis[1] = j * cos + (z * i - x * k) * sin + y * along;
+      axis[2] = k * cos + (x * j - y * i) * sin + z * along;
+    }
+  }
+}
+
+// Project the numbered face and stripe over a small sphere. All moving balls
+// share one scratch canvas and the same stationary highlight.
+const size = R * 4;
+const scratch = layer(size, size, 1);
+const pixels = scratch.createImageData(size, size);
+const normals = [];
+for (let j = 0; j < size; j++)
+  for (let i = 0; i < size; i++) {
+    const x = (2 * i + 1) / size - 1,
+      y = (2 * j + 1) / size - 1;
+    if (x * x + y * y <= 1)
+      normals.push({
+        x,
+        y,
+        z: Math.sqrt(1 - x * x - y * y),
+        index: 4 * (j * size + i),
+      });
+  }
+const faces = colors.concat(colors.slice(1, 8)).map((_, n) => {
+  const c = layer(size, size, 1);
+  c.translate(size / 2, size / 2);
+  c.scale(2, 2);
+  paintFace(c, n);
+  return c.getImageData(0, 0, size, size).data;
+});
+const lighting = layer(2 * R, 2 * R, 2);
+lighting.translate(R, R);
+glaze(lighting);
+lighting.lineWidth = 1;
+circle(lighting, 0, 0, R - 0.5, null, "#0d1023");
+
+function drawBall(c, b, portrait) {
+  const orientation = axes.get(b);
+  const blend = orientation
+    ? Math.min(1, Math.hypot(b.rx, b.ry, b.side) / 95)
+    : 0;
+  if (blend > 0) {
+    const [u, v] = orientation;
+    const tex = faces[b.n];
+    // Flip the far-side decal so its digits never appear mirrored.
+    const nx = u[1] * v[2] - u[2] * v[1],
+      ny = u[2] * v[0] - u[0] * v[2],
+      nz = u[0] * v[1] - u[1] * v[0];
+    for (const { x, y, z, index } of normals) {
+      const sign = nx * x + ny * y + nz * z < 0 ? -1 : 1;
+      const i = Math.min(
+        size - 1,
+        Math.floor(((1 + sign * (u[0] * x + u[1] * y + u[2] * z)) * size) / 2),
+      );
+      const j = Math.min(
+        size - 1,
+        Math.floor(((1 + v[0] * x + v[1] * y + v[2] * z) * size) / 2),
+      );
+      const src = (j * size + i) * 4;
+      pixels.data[index] = tex[src];
+      pixels.data[index + 1] = tex[src + 1];
+      pixels.data[index + 2] = tex[src + 2];
+      pixels.data[index + 3] = 255;
+    }
+    scratch.putImageData(pixels, 0, 0);
+    c.drawImage(scratch.canvas, -R, -R, R * 2, R * 2);
+    c.drawImage(lighting.canvas, -R, -R, R * 2, R * 2);
+    c.globalAlpha = 1 - blend;
+  }
+  // Return to the readable, upright number as the ball comes to rest.
+  if (portrait) c.rotate(-Math.PI / 2);
+  if (blend < 1) c.drawImage(sprites[b.n], -R, -R, R * 2, R * 2);
+}
 
 export function pocketBall(ball) {
   if (reducedMotion.matches) return;
@@ -291,7 +417,7 @@ function drawDrops(c) {
   }
 }
 
-function guide(c, balls, angle, power, targets) {
+function guide(c, balls, { angle, power, targets, spin, stroke = 0 }) {
   const cue = balls[0];
   const { end, hit } = trace(balls, cue, angle);
   const wrong = hit && !targets.includes(hit);
@@ -328,9 +454,15 @@ function guide(c, balls, angle, power, targets) {
       c.stroke();
     }
   }
+  c.restore();
+  c.save();
   c.translate(cue.x, cue.y);
   c.rotate(angle);
-  c.translate(-R - 6 - power * 0.32, 0);
+  const pull = 6 + power * 0.32;
+  const gap = reducedMotion.matches
+    ? pull
+    : (pull + 8 * Math.sin(Math.PI * stroke)) * (1 - stroke * stroke);
+  c.translate(-R - gap, (spin?.side ?? 0) * 6);
   c.shadowColor = "#03191688";
   c.shadowOffsetY = 4;
   c.shadowBlur = 5;
@@ -376,14 +508,13 @@ export function render(canvas, balls, aim, placing, portrait) {
   c.drawImage(surface, 0, 0, width, height);
   c.translate(border, border);
   drawDrops(c);
-  if (aim) guide(c, balls, aim.angle, aim.power, aim.targets);
+  if (aim) guide(c, balls, aim);
   for (const b of balls) {
     if (b.down) continue;
     circle(c, b.x + 1, b.y + 3, R + 1, "#011e2080");
     c.save();
     c.translate(b.x, b.y);
-    if (portrait) c.rotate(-Math.PI / 2);
-    c.drawImage(sprites[b.n], -R, -R, R * 2, R * 2);
+    drawBall(c, b, portrait);
     c.restore();
     if (!b.n && placing) {
       c.lineWidth = 3;

@@ -4,6 +4,7 @@ import {
   border,
   targets as legalTargets,
   TICK,
+  STROKE_SECONDS,
   angleTo,
   distance,
   rack,
@@ -14,7 +15,16 @@ import {
 } from "./table.js";
 import { planShot } from "./aim.js";
 import { setupOnline } from "./online.js";
-import { render, sprites, pocketBall, hasDrops, clearDrops } from "./draw.js";
+import { setupSpin } from "./spin.js";
+import { setupSound, sound } from "./sound.js";
+import {
+  render,
+  advanceRoll,
+  sprites,
+  pocketBall,
+  hasDrops,
+  clearDrops,
+} from "./draw.js";
 
 const $ = (id) => document.getElementById(id);
 const table = $("table"),
@@ -30,7 +40,8 @@ const online = setupOnline(receive, showTitle);
 for (const use of document.querySelectorAll("use[data-icon]")) {
   use.setAttribute("href", new URL("#" + use.dataset.icon, location.href).href);
 }
-const sounds = document.querySelectorAll(".sound");
+const spin = setupSpin(aimChanged);
+setupSound();
 const rival = "Lucky";
 const icons = sprites.map((sprite) => sprite.toDataURL());
 let vsComputer = false;
@@ -38,37 +49,10 @@ let elapsed = 0;
 const status = $("status");
 const portrait = matchMedia("(max-aspect-ratio: 4/5)");
 let balls, names, groups, player, phase, angle, shot, cpuWait, result;
-let audio,
-  lastSound = 0,
-  muted = false;
+let stroke = 0;
 
-function sound(hz, strength) {
-  if (muted || !audio || strength < 0.05) return;
-  const t = audio.currentTime;
-  if (t - lastSound < 0.035 && hz !== 110) return;
-  lastSound = t;
-  const tone = audio.createOscillator(),
-    gain = audio.createGain();
-  tone.frequency.setValueAtTime(hz, t);
-  tone.frequency.exponentialRampToValueAtTime(hz / 2, t + 0.04);
-  gain.gain.setValueAtTime(Math.min(1, strength) * 0.2, t);
-  gain.gain.exponentialRampToValueAtTime(
-    0.001,
-    t + (hz === 110 ? 0.18 : 0.055),
-  );
-  tone.connect(gain).connect(audio.destination);
-  tone.start(t);
-  tone.stop(t + 0.2);
-}
-$("lobby").addEventListener("click", enableAudio, { once: true });
-for (const button of sounds) {
-  button.onclick = () => {
-    muted = !muted;
-    for (const control of sounds)
-      control.setAttribute("aria-pressed", String(!muted));
-    enableAudio();
-    sound(720, 0.5);
-  };
+function shotOptions() {
+  return { angle, power: Number(power.value), spin: spin.value };
 }
 
 function targets(i = player) {
@@ -77,8 +61,12 @@ function targets(i = player) {
 
 function draw() {
   if (match.hidden) return;
-  const aim = ["aim", "cpu", "watch"].includes(phase)
-    ? { angle, power: Number(power.value), targets: targets() }
+  const aim = ["aim", "cpu", "watch", "pending", "stroke"].includes(phase)
+    ? {
+        ...shotOptions(),
+        targets: targets(),
+        stroke: phase === "stroke" ? stroke : 0,
+      }
     : null;
   render(table, balls, aim, phase === "place", portrait.matches);
 }
@@ -120,7 +108,7 @@ function update(message) {
     }
     panel.querySelector(".score").replaceChildren(name, label, row);
   }
-  power.disabled = phase !== "aim";
+  $("spin").disabled = power.disabled = phase !== "aim";
   shoot.disabled = !["aim", "place", "over"].includes(phase);
   shoot.textContent =
     phase === "over"
@@ -149,8 +137,7 @@ function aimChanged() {
   if (online.active && phase === "aim" && !preview) {
     preview = setTimeout(() => {
       preview = null;
-      if (online.active && phase === "aim")
-        online.send("aim", { angle, power: Number(power.value) });
+      if (online.active && phase === "aim") online.send("aim", shotOptions());
     }, 65);
   }
 }
@@ -162,6 +149,7 @@ power.oninput = () => {
 function showTitle() {
   menu.close();
   rules.close();
+  $("picker").close();
   clearDrops();
   phase = "title";
   match.hidden = true;
@@ -179,8 +167,7 @@ function enterTable() {
 
 function newGame(local) {
   enterTable();
-  enableAudio();
-  sound(580, 0.55);
+  spin.set();
   balls = rack();
   vsComputer = !local;
   names = local ? ["Player 1", "Player 2"] : ["You", rival];
@@ -194,6 +181,7 @@ function newGame(local) {
 }
 
 function beginTurn(turn) {
+  spin.set();
   const { reason } = turn;
   player = turn.player;
   phase = turn.phase;
@@ -237,19 +225,17 @@ function beginTurn(turn) {
   update(reason + " · " + action);
 }
 
-function enableAudio() {
-  if (!muted && window.AudioContext) {
-    audio ??= new AudioContext();
-    if (audio.state === "suspended") audio.resume();
-  }
+function strike() {
+  phase = "stroke";
+  stroke = 0;
+  update(names[player] === "You" ? "Your shot" : names[player] + "’s shot");
 }
 
-function strike() {
-  sound(480, 1);
-  shot = startShot(balls, groups[player], angle, Number(power.value));
-  elapsed = 0;
+function impact() {
+  const { angle, power, spin } = shotOptions();
+  sound("cue", 0.25 + power * 0.0075, balls[0].x);
+  shot = startShot(balls, groups[player], angle, power, spin);
   phase = "rolling";
-  update(names[player] === "You" ? "Your shot" : names[player] + "’s shot");
 }
 
 function receive(m) {
@@ -264,6 +250,7 @@ function receive(m) {
       break;
     case "aim":
     case "shot":
+      spin.set(m.spin);
       angle = m.angle;
       setPower(m.power);
       if (m.t === "shot") strike();
@@ -276,7 +263,6 @@ function receive(m) {
 }
 
 shoot.onclick = () => {
-  enableAudio();
   if (online.active) {
     if (phase === "over") {
       online.send("rematch");
@@ -285,9 +271,8 @@ shoot.onclick = () => {
     } else {
       if (phase === "place")
         online.send("place", { x: balls[0].x, y: balls[0].y });
-      else if (phase === "aim")
-        online.send("shoot", { angle, power: Number(power.value) });
-      phase = "wait";
+      else if (phase === "aim") online.send("shoot", shotOptions());
+      phase = phase === "aim" ? "pending" : "wait";
       update("Sending move…");
     }
     return;
@@ -337,7 +322,7 @@ table.onpointermove = (e) => {
 };
 
 window.addEventListener("keydown", (e) => {
-  if ($("lobby").open || menu.open || rules.open) return;
+  if ($("lobby").open || menu.open || rules.open || $("picker").open) return;
   if (!home.hidden) {
     const buttons = Array.from(home.querySelectorAll("nav button"));
     const i = buttons.indexOf(document.activeElement);
@@ -348,6 +333,14 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+  if (
+    e.code === "KeyS" &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    phase === "aim"
+  )
+    return $("spin").click();
   if (e.key === "Escape") return $("menu").click();
   if (!["aim", "place"].includes(phase)) return;
   if (e.code === "Space" && e.target.tagName !== "BUTTON") {
@@ -381,12 +374,20 @@ function frame(now) {
     if (phase === "cpu") {
       cpuWait -= dt;
       if (cpuWait <= 0) strike();
-    } else if (phase === "rolling") {
-      elapsed += dt;
+    } else if (phase === "stroke") {
+      stroke += dt / STROKE_SECONDS;
+      if (stroke < 1) draw();
+      else {
+        elapsed = (stroke - 1) * STROKE_SECONDS;
+        impact();
+      }
+    } else if (phase === "rolling") elapsed += dt;
+    if (phase === "rolling") {
       while (elapsed >= TICK) {
         elapsed -= TICK;
         const before = shot.potted.length;
         const rolling = step(balls, TICK, shot, sound);
+        advanceRoll(balls, TICK);
         for (let i = before; i < shot.potted.length; i++)
           pocketBall(balls[shot.potted[i]]);
         if (rolling) continue;

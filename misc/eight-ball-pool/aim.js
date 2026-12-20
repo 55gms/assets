@@ -1,6 +1,7 @@
 import {
-  W,
-  H,
+  boundary,
+  contactTime,
+  shotSpeed,
   R,
   pockets,
   playable,
@@ -14,19 +15,11 @@ import {
 export function trace(balls, from, angle) {
   const dx = Math.cos(angle),
     dy = Math.sin(angle);
-  let travel = Math.min(
-    dx ? ((dx > 0 ? W - R : R) - from.x) / dx : Infinity,
-    dy ? ((dy > 0 ? H - R : R) - from.y) / dy : Infinity,
-  );
+  let travel = boundary(from, dx, dy)?.t ?? Infinity;
   let hit = null;
   for (const b of balls) {
     if (!b.n || b.down || b === from) continue;
-    const x = b.x - from.x,
-      y = b.y - from.y;
-    const along = x * dx + y * dy;
-    const across = x * dy - y * dx;
-    if (along <= 0 || Math.abs(across) >= 2 * R) continue;
-    const t = Math.max(0, along - Math.sqrt(4 * R * R - across * across));
+    const t = contactTime(from.x - b.x, from.y - b.y, dx, dy, 2 * R);
     if (t < travel) {
       travel = t;
       hit = b;
@@ -56,10 +49,11 @@ export function planShot(balls, targets) {
       const run = distance(b, pocket);
       const score = approach + run + 1200 * (1 - cut);
       if (score < best.score) {
-        const power = Math.min(
-          100,
-          (Math.sqrt(420 * run + 32000) / cut + approach * 0.46) / 16,
-        );
+        // Allow for the object ball sliding before it rolls, then invert
+        // the same power curve the cue uses.
+        const needed = Math.sqrt(510 * run + 32000) / cut + approach * 0.52;
+        let power = 5;
+        while (power < 100 && shotSpeed(power) < needed) power++;
         best = { score, angle, power };
       }
     }

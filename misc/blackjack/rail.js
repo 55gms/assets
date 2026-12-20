@@ -186,6 +186,7 @@ async function playHands() {
         bank -= h.bet;
         hands.push({ cards: [h.cards.pop()], bet: h.bet });
         await draw(h.cards);
+        if (value(h.cards[0]) === 1) break;
         continue;
       }
       if (choice === "Double") {
@@ -261,7 +262,9 @@ async function round() {
           : dealer > 21
             ? "Dealer busts"
             : hands.length > 1
-              ? "Net"
+              ? net === 0
+                ? "Break even"
+                : "Net"
               : hands[0].outcome;
   message(title + (net ? "  " + (net > 0 ? "+" : "") + net : ""), "stamp");
   sound.chime(net);

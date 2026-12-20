@@ -26,6 +26,7 @@ const places = Array.from({ length: 6 }, (_, i) => {
   const root = make("div", `seat at${i}`, $("table"));
   const cards = make("div", "cards", root);
   const plate = make("div", "plate", root);
+  make("span", "portrait", plate);
   const name = make("b", "name", plate);
   const stack = make("span", "stack", plate);
   const timer = make("i", "timer", plate);
@@ -54,16 +55,23 @@ function slide(el, from, { delay = 0, spin = false } = {}) {
       { opacity: 1, offset: 0.25 },
       { transform: "none" },
     ],
-    { duration: 380, delay, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" },
+    {
+      duration: 380,
+      delay,
+      easing: "cubic-bezier(.2,.8,.3,1)",
+      fill: "backwards",
+    },
   );
 }
 
 function flip(el, delay = 0) {
   if (calm.matches) return;
-  el.animate(
-    [{ transform: "rotateY(90deg)" }, { transform: "none" }],
-    { duration: 260, delay, easing: "ease-out", fill: "backwards" },
-  );
+  el.animate([{ transform: "rotateY(90deg)" }, { transform: "none" }], {
+    duration: 260,
+    delay,
+    easing: "ease-out",
+    fill: "backwards",
+  });
 }
 
 // Sends a chip across the table, from one element to another.
@@ -96,7 +104,8 @@ function showCards(slot, cards, order, fresh) {
     el.dataset.key = key;
     if (old) old.replaceWith(el);
     else slot.append(el);
-    if (fresh || !old) slide(el, $("pot"), { delay: (order + i * 6) * 45, spin: true });
+    if (fresh || !old)
+      slide(el, $("pot"), { delay: (order + i * 6) * 45, spin: true });
     else flip(el, i * 80);
   });
   while (slot.children.length > cards.length) slot.lastChild.remove();
@@ -117,9 +126,9 @@ function showSeat(m, seat, fresh) {
     return;
   }
   const me = seat === m.seat;
-  showCards(place.cards, p.cards, (seat - m.button + 5) % 6, fresh);
   place.name.textContent = me ? "You" : p.name;
   place.name.dataset.bot = p.bot ? "bot" : "";
+  place.name.title = p.name;
   place.stack.textContent = p.gone ? "Left" : chips(p.stack);
   place.last.textContent = p.won ? `+${chips(p.won)}` : p.last;
   place.last.title = p.last;
@@ -129,6 +138,7 @@ function showSeat(m, seat, fresh) {
   place.root.classList.toggle("acting", seat === m.toAct);
   place.root.classList.toggle("folded", p.folded || !p.inHand);
   place.root.classList.toggle("won", p.won > 0);
+  showCards(place.cards, p.cards, (seat - m.button + 5) % 6, fresh);
 }
 
 function showBoard(m, fresh) {
@@ -154,20 +164,20 @@ function headline(m) {
       : "Waiting for another player…";
   }
   if (m.phase === "show") {
-    const winners = m.seats.flatMap((p, seat) => (p?.won ? [{ p, seat }] : []));
-    const text = winners.map(({ p, seat }) =>
-      seat === m.seat
-        ? `You win ${chips(p.won)}`
-        : `${p.name} wins ${chips(p.won)}`,
-    );
-    const hand = winners.length === 1 && m.result.hand;
-    return text.join(" · ") + (hand ? ` with ${hand[0].toLowerCase()}${hand.slice(1)}` : "");
+    const winners = m.seats.filter((p) => p?.won);
+    if (winners.length > 1)
+      return `${winners.length} winners · Pot ${chips(m.pot)}`;
+    const [winner] = winners;
+    if (!winner) return "Hand complete";
+    const who = winner === me ? "You win" : `${winner.name} wins`;
+    const hand = m.result.hand;
+    return `${who} ${chips(winner.won)}` + (hand ? ` · ${hand}` : "");
   }
   if (!me.inHand)
     return me.stack ? "You’re in from the next hand." : "You’re out of chips.";
   if (m.options)
     return m.options.call
-      ? `Your turn: ${chips(m.options.call)} to call`
+      ? `Your turn · ${chips(m.options.call)} to call`
       : "Your turn";
   if (m.phase === "run") return "All in. Dealing the rest…";
   const acting = m.seats[m.toAct];
@@ -189,26 +199,39 @@ function showClock(m, before) {
   );
 }
 
+const streets = { 0: "Pre-flop", 3: "Flop", 4: "Turn", 5: "River" };
+
 function receive(m) {
   const before = state;
   // The first state of a game, or a changed seat, is drawn without history.
   const same = before && before.seat === m.seat && before.hand === m.hand;
   const fresh = !same;
   state = m;
-  if (menu.open && !before) menu.close();
+  if (!before) {
+    document.body.classList.remove("lobby");
+    menu.close();
+  }
 
-  let bet = false;
+  const bets = [];
   if (same)
     before.seats.forEach((p, seat) => {
       const now = m.seats[seat];
       if (p?.bet && !now?.bet) fly(placeOf(m, seat).bet, $("pot"));
-      if (now && now.bet > (p?.bet || 0)) bet = true;
+      if (now && now.bet > (p?.bet || 0)) bets.push(placeOf(m, seat));
     });
 
   for (let seat = 0; seat < 6; seat++) showSeat(m, seat, fresh);
+  for (const place of bets) fly(place.root, place.bet);
   const dealt = showBoard(m, fresh);
   $("pot").textContent = m.pot ? `Pot ${chips(m.pot)}` : "";
+  const street = m.phase === "show" ? "Result" : streets[m.board.length];
+  $("street").textContent =
+    m.phase === "wait" ? "Waiting" : `Hand ${m.hand} · ${street}`;
   $("message").textContent = headline(m);
+  $("message").classList.toggle(
+    "highlight",
+    Boolean(m.options) || m.phase === "show",
+  );
   $("hint").textContent = m.phase === "show" ? "" : m.hint;
 
   const winning = new Set(m.result?.best);
@@ -235,7 +258,7 @@ function receive(m) {
 
   if (fresh && m.phase === "bet") sounds.cards(4);
   else if (dealt > 0) sounds.cards(dealt);
-  else if (bet) sounds.chips();
+  else if (bets.length) sounds.chips();
   else if (same && before.phase === "bet" && before.toAct >= 0) {
     if (m.seats[before.toAct]?.last === "Check") sounds.knock();
   }
@@ -258,6 +281,8 @@ function setAmount(value) {
   if (value >= max || to > max) to = max;
   else if (to < min) to = min;
   amount.value = to;
+  const fraction = min === max ? 1 : (to - min) / (max - min);
+  amount.style.setProperty("--filled", `${100 * fraction}%`);
   const word = to === max ? "All in" : options.current ? "Raise to" : "Bet";
   $("raise").textContent = `${word} ${chips(to)}`;
   amount.setAttribute("aria-valuetext", chips(to));
@@ -285,7 +310,12 @@ function setOptions(next) {
     amount.min = next.min;
     amount.max = next.max;
     setAmount(next.min);
-  } else $("raise").textContent = "Raise";
+  } else {
+    amount.value = amount.min || 0;
+    amount.removeAttribute("aria-valuetext");
+    amount.style.setProperty("--filled", "0%");
+    $("raise").textContent = "Raise";
+  }
 }
 
 function act(move) {
@@ -312,15 +342,21 @@ for (const button of document.querySelectorAll("[data-share]"))
   };
 
 window.addEventListener("keydown", (e) => {
-  if (menu.open || !options || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
-    return;
+  if (menu.open || !options || e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
+  if (e.repeat && !key.startsWith("arrow")) return;
   if (key === "f") fold();
   else if (key === "c") call();
   else if (key === "r") raise();
-  else if ((key === "arrowup" || key === "arrowdown") && e.target !== amount) {
+  else if (key === "arrowup" || key === "arrowdown") {
     if (canRaise())
       setAmount(Number(amount.value) + (key === "arrowup" ? 10 : -10));
+  } else if (
+    e.target === amount &&
+    (key === "arrowleft" || key === "arrowright")
+  ) {
+    if (canRaise())
+      setAmount(Number(amount.value) + (key === "arrowright" ? 5 : -5));
   } else return;
   e.preventDefault();
 });
@@ -345,14 +381,49 @@ function clearTable() {
   for (const id of ["rebuy", "code", "bots"]) $(id).hidden = true;
 }
 
+// The examples use the same rank and suit encoding as the live deck.
+const examples = [
+  ["Straight flush", [42, 38, 34, 30, 26]],
+  ["Four of a kind", [44, 45, 46, 47, 8]],
+  ["Full house", [32, 33, 34, 11, 10]],
+  ["Flush", [51, 43, 27, 15, 7]],
+  ["Straight", [28, 26, 21, 19, 14]],
+  ["Three of a kind", [39, 38, 36, 23, 5]],
+  ["Two pair", [49, 51, 32, 34, 11]],
+  ["Pair", [20, 21, 47, 38, 0]],
+  ["High card", [51, 41, 30, 8, 2]],
+];
+for (const [name, cards] of examples) {
+  const row = make("li", "", $("hands"));
+  row.append(name, ...cards.map(cardElement));
+}
+
+function showPage(page) {
+  const subpage = page === "private" || page === "guide";
+  for (const id of ["home", "playing", "private", "guide"])
+    $(id).hidden = id !== (page === "busy" ? "playing" : page);
+  $("back").hidden = !subpage;
+  $("help").hidden = subpage || page === "busy";
+  $("menuTitle").hidden = subpage;
+  $("notice").hidden = subpage || !$("notice").textContent;
+  if (!menu.open) menu.showModal();
+  const focus = {
+    home: "quick",
+    private: "myName",
+    guide: "back",
+    playing: "resume",
+    busy: "leave",
+  };
+  $(focus[page]).focus({ preventScroll: true });
+  menu.scrollTop = 0;
+}
+
 function openMenu(notice = "", busy = false) {
+  document.body.classList.toggle("lobby", !state);
   $("notice").textContent = notice;
-  $("notice").hidden = !notice;
-  $("choices").hidden = busy || Boolean(state);
-  $("playing").hidden = !busy && !state;
   $("resume").hidden = !state;
   $("leave").textContent = busy ? "Cancel" : "Leave table";
-  if (!menu.open) menu.showModal();
+  showPage(busy ? "busy" : state ? "playing" : "home");
 }
 
 function stop(notice) {
@@ -365,7 +436,6 @@ function stop(notice) {
 function offline() {
   unlock();
   clearTable();
-  menu.close();
   // The table reports its first state before playOffline returns.
   game = playOffline(receive);
 }
@@ -387,6 +457,13 @@ try {
   $("myName").value = localStorage.getItem("poker-name") || "";
 } catch {}
 
+$("friends").onclick = () => showPage("private");
+$("help").onclick = () => showPage("guide");
+$("back").onclick = () => {
+  const trigger = $("guide").hidden ? "friends" : "help";
+  showPage(state ? "playing" : "home");
+  $(trigger).focus();
+};
 $("quick").onclick = () => online({ t: "quick" });
 $("solo").onclick = offline;
 $("create").onclick = () => {
@@ -407,7 +484,13 @@ $("resume").onclick = () => menu.close();
 $("leave").onclick = () => stop();
 // Escape goes back to a game, never to an empty table.
 menu.oncancel = (e) => {
-  if (!state) e.preventDefault();
+  if (!$("back").hidden) {
+    e.preventDefault();
+    $("back").click();
+  } else if (!state) {
+    e.preventDefault();
+    if (game) stop();
+  }
 };
 // Some browsers close a dialog on a second Escape whatever oncancel says.
 menu.onclose = () => {
@@ -428,14 +511,18 @@ $("code").onclick = async () => {
     getSelection().selectAllChildren($("code"));
   }
 };
+const soundButtons = document.querySelectorAll(".sound");
 function showMuted() {
-  $("sound").setAttribute("aria-pressed", String(!isMuted()));
+  for (const button of soundButtons)
+    button.setAttribute("aria-pressed", String(!isMuted()));
 }
-$("sound").onclick = () => {
-  unlock();
-  toggleMuted();
-  showMuted();
-};
+for (const button of soundButtons) {
+  button.onclick = () => {
+    unlock();
+    toggleMuted();
+    showMuted();
+  };
+}
 window.addEventListener("pagehide", () => game?.stop());
 
 showMuted();

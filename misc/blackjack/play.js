@@ -45,6 +45,8 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     last = null,
     stakes = {},
     pending = null,
+    hasPlayed = false,
+    picking = true,
     spokeAt = 0,
     lastInput = Date.now(),
     idleSaid = false,
@@ -109,32 +111,40 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     );
   }
 
+  function place(m, amount) {
+    const { min, max } = limits(m);
+    if (amount > max * 0.45 && amount > min * 2) speak("betBig");
+    else if (amount <= min * 2) speak("betSmall");
+    sound.chip();
+    pending = { amount, at: Date.now() };
+    setTimeout(() => {
+      if (pending && Date.now() - pending.at >= 2900) {
+        pending = null;
+        if (last) controls(last);
+      }
+    }, 3000);
+    conn.send({ t: "bet", amount });
+    controls(m);
+  }
+
   function bettingButtons(m) {
     const me = m.seats[m.you];
     const { min, max } = limits(m);
     const stack = me.stack ?? 0;
+    const cap = Math.min(max, stack);
     const key = m.mode === "race" ? "race" : m.stop;
     let stake = stakes[key] ?? Math.min(min * 2, max);
-    stake = Math.min(stake, max, stack);
+    stake = Math.min(stake, cap);
     const denoms = DENOMS[key] || DENOMS.platform;
     const set = account.equipped("chips");
-    const place = () => {
-      const amount = stakes[key];
-      if (amount > max * 0.45 && amount > min * 2) speak("betBig");
-      else if (amount <= min * 2) speak("betSmall");
-      sound.chip();
-      pending = { amount, at: Date.now() };
-      setTimeout(() => {
-        if (pending && Date.now() - pending.at >= 2900) {
-          pending = null;
-          if (last) controls(last);
-        }
-      }, 3000);
-      conn.send({ t: "bet", amount });
-      controls(m);
-    };
     const redraw = () => bettingButtons(m);
     stakes[key] = stake;
+    const goLabel =
+      stake > 0 && stake < min
+        ? "Min " + fmt(min)
+        : m.mode === "solo"
+          ? "Deal"
+          : "Bet";
     buttons([
       {
         label: "Clear",
@@ -142,21 +152,46 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
         onClick: () => ((stakes[key] = 0), redraw()),
       },
       ...denoms.map((n, i) => ({
-        label: n >= 1000 ? n / 1000 + "K" : String(n),
+        label: "+" + (n >= 1000 ? n / 1000 + "K" : String(n)),
         cls: "chip",
         style: chipStyle(set, i),
-        disabled: stake + n > Math.min(max, stack),
+        disabled: stake >= cap || n > cap,
         onClick: () => {
           sound.chip();
-          stakes[key] = Math.min(max, stack, stake + n);
+          stakes[key] = Math.min(cap, stake + n);
           redraw();
         },
       })),
       {
-        label: (m.mode === "solo" ? "Deal " : "Bet ") + fmt(stake),
+        label: goLabel,
         cls: "red",
         disabled: stake < min || stake > stack,
-        onClick: place,
+        onClick: () => place(m, stakes[key]),
+      },
+    ]);
+    $("#bet").textContent = fmt(stake);
+  }
+
+  function repeatButtons(m) {
+    const me = m.seats[m.you];
+    const { min, max } = limits(m);
+    const stack = me.stack ?? 0;
+    const key = m.mode === "race" ? "race" : m.stop;
+    const stake = stakes[key] ?? Math.min(min * 2, max);
+    buttons([
+      {
+        label: "Change bet",
+        onClick: () => {
+          picking = true;
+          view.clearRound();
+          bettingButtons(m);
+        },
+      },
+      {
+        label: m.mode === "solo" ? "Deal again" : "Bet again",
+        cls: "red",
+        disabled: stake < min || stake > Math.min(max, stack),
+        onClick: () => place(m, stake),
       },
     ]);
     $("#bet").textContent = fmt(stake);
@@ -180,7 +215,7 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       }
       const { min } = limits(m);
       if ((me.stack ?? 0) < min) return broke(m);
-      return bettingButtons(m);
+      return hasPlayed && !picking ? repeatButtons(m) : bettingButtons(m);
     }
     if (m.phase === "play" && myTurn(m)) {
       const options = m.options || [];
@@ -235,6 +270,9 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     } catch {
       return end("Could not reboard just now. Try again in a moment.");
     }
+    hasPlayed = false;
+    picking = true;
+    view.clearRound();
     if (conn.setChips) conn.setChips(account.profile.chips);
     else restart();
   }
@@ -287,6 +325,10 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     const r = m.round;
     if (r && r !== prev?.round) {
       const me = mine(m);
+      if (me) {
+        hasPlayed = true;
+        picking = false;
+      }
       me?.hands.forEach((h, i) => {
         const k = i + ":" + h.cards.join();
         if (total(h.cards) > 21 && !bustSaid.has(k)) {
@@ -366,6 +408,8 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     opts = o;
     last = null;
     pending = null;
+    hasPlayed = false;
+    picking = true;
     wins = losses = 0;
     bustSaid.clear();
     view.clear();

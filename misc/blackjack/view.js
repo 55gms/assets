@@ -120,6 +120,7 @@ export function createView({ main, back, gate, calm }) {
     state = m;
     if (!r) {
       stale = true;
+      if (m.phase === "deal") shown = null;
       paint(m, shown, null, true);
       return;
     }
@@ -135,10 +136,12 @@ export function createView({ main, back, gate, calm }) {
       for (let i = 0; i < 2; i++) {
         r.players.forEach((p, pi) => {
           const cards = target(pi, 0);
-          if (i < cards.length)
+          const have = known.hands.get(key(pi, 0)) || [];
+          if (i < cards.length && have[i] !== cards[i])
             steps.push({ key: key(pi, 0), i, card: cards[i] });
         });
-        if (i < r.dealer.length) steps.push({ key: "d", i, card: r.dealer[i] });
+        if (i < r.dealer.length && known.dealer[i] !== r.dealer[i])
+          steps.push({ key: "d", i, card: r.dealer[i] });
       }
     }
     const seen = new Set(steps.map((s) => s.key + "/" + s.i));
@@ -277,54 +280,63 @@ export function createView({ main, back, gate, calm }) {
         ? seatOf(m, r.players[r.turn.p]?.id)
         : -1;
     const standings = m.mode === "race" ? raceRanks(m) : null;
-    bench.replaceChildren(
-      ...order(m).map((si) => {
-        const seat = seats[si];
-        const el = document.createElement("div");
-        el.className = "seat";
-        el.dataset.seat = si;
-        if (si === m.you) el.classList.add("me");
-        if (!seat) {
-          el.classList.add("empty");
-          if (shared) el.append(plate(null));
-          return el;
-        }
-        if (seat.out) el.classList.add("out");
-        if (si === turnSeat) el.classList.add("turn");
-        const pi = r ? r.players.findIndex((p) => seatOf(m, p.id) === si) : -1;
-        const player = pi >= 0 ? r.players[pi] : null;
-        const hands = document.createElement("div");
-        hands.className = "hands";
-        const small = si !== m.you;
-        player?.hands.forEach((h, hi) => {
-          const many = player.hands.length > 1;
-          let text =
-            (many ? "Hand " + (hi + 1) : small ? "" : "You") +
-            "  " +
-            label(h.cards);
-          if (final && h.outcome) {
-            text = OUTCOMES[h.outcome] || h.outcome;
-            if (h.net) text += " " + (h.net > 0 ? "+" : "") + fmt(h.net);
+    if (!shared && !r && m.phase === "betting") {
+      bench.textContent = "Place your bet";
+    } else {
+      bench.replaceChildren(
+        ...order(m).map((si) => {
+          const seat = seats[si];
+          const el = document.createElement("div");
+          el.className = "seat";
+          el.dataset.seat = si;
+          if (si === m.you) el.classList.add("me");
+          if (!seat) {
+            el.classList.add("empty");
+            if (shared) el.append(plate(null));
+            return el;
           }
-          hands.append(
-            row(h.cards, text.trim(), {
-              selected: si === turnSeat && r.turn.p === pi && r.turn.h === hi,
-              spread: small ? (many ? 70 : 130) : many ? 115 : 235,
-              fresh: fresh?.key === pi + ":" + hi ? fresh : null,
-              small,
-            }),
-          );
-        });
-        el.append(hands);
-        if (shared) el.append(plate(seat, si, m, standings));
-        return el;
-      }),
-    );
+          if (seat.out) el.classList.add("out");
+          if (si === turnSeat) el.classList.add("turn");
+          const pi = r
+            ? r.players.findIndex((p) => seatOf(m, p.id) === si)
+            : -1;
+          const player = pi >= 0 ? r.players[pi] : null;
+          const hands = document.createElement("div");
+          hands.className = "hands";
+          const small = si !== m.you;
+          player?.hands.forEach((h, hi) => {
+            const many = player.hands.length > 1;
+            let text =
+              (many ? "Hand " + (hi + 1) : small ? "" : "You") +
+              "  " +
+              label(h.cards);
+            if (final && h.outcome) {
+              text = OUTCOMES[h.outcome] || h.outcome;
+              if (h.net) text += " " + (h.net > 0 ? "+" : "") + fmt(h.net);
+            }
+            hands.append(
+              row(h.cards, text.trim(), {
+                selected: si === turnSeat && r.turn.p === pi && r.turn.h === hi,
+                spread: small ? (many ? 70 : 130) : many ? 115 : 235,
+                fresh: fresh?.key === pi + ":" + hi ? fresh : null,
+                small,
+              }),
+            );
+          });
+          el.append(hands);
+          if (shared) el.append(plate(seat, si, m, standings));
+          return el;
+        }),
+      );
+    }
     for (const [si, b] of bubbles) showBubble(si, b);
 
-    // A finished round keeps its stamp until the next deal.
+    // A finished round keeps its stamp until the next deal or Change bet.
     if (final && r?.phase === "done") stamp(m, r);
-    else if (r?.phase !== "done") {
+    else if (!r && m.phase === "betting") {
+      result.className = "";
+      result.textContent = "Blackjack pays 3:2";
+    } else if (r?.phase !== "done") {
       result.className = "";
       result.textContent = "";
     }
@@ -466,7 +478,12 @@ export function createView({ main, back, gate, calm }) {
           : "Waiting for players";
     } else if (m.phase === "betting" && left)
       clock.textContent = "Bets close in " + Math.ceil(left / 1000);
-    else if (m.phase === "betting" && !m.seats?.[m.you]?.bet)
+    else if (
+      m.phase === "betting" &&
+      m.mode !== "solo" &&
+      !shown &&
+      !m.seats?.[m.you]?.bet
+    )
       clock.textContent = "Place your bet";
     else clock.textContent = "";
     const turn = bench.querySelector(".turn .bar");
@@ -494,6 +511,12 @@ export function createView({ main, back, gate, calm }) {
     },
     get state() {
       return state;
+    },
+    clearRound() {
+      shown = null;
+      stale = true;
+      known = { dealer: [], hands: new Map() };
+      if (state) paint(state, null, null, true);
     },
     clear() {
       gen++;

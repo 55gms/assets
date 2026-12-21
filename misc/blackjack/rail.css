@@ -846,10 +846,12 @@ footer {
   }
 }
 .card {
+  filter: drop-shadow(0 var(--px) #040b21a6);
+}
+.row .card {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  filter: drop-shadow(0 var(--px) #040b21a6);
 }
 #house > .card {
   position: relative;

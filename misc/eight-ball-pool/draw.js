@@ -961,24 +961,27 @@ export function preview(canvas, id, slot = id.split("-")[0]) {
     c.fillRect(0, 11, w, 1.5);
     c.fillStyle = "#913f35";
     c.fillRect(0, 0, w, 5);
-    circle(c, w - 6, 6, 18, "#ffb449");
-    circle(c, w - 6, 6, 13, "#040614");
+    // A side pocket in the middle of the rail.
+    circle(c, w / 2, 4, 15, "#ffb449");
+    circle(c, w / 2, 4, 11, "#040614");
     return true;
   }
   if (slot === "balls") {
     cloth("felt-green");
     const set = ballSet(id);
     [1, 8, 11].forEach((n, i) => {
-      c.drawImage(set.sprites[n], 26 + i * 40, 28, 34, 34);
+      c.drawImage(set.sprites[n], w / 2 - 57 + i * 40, h / 2 - 17, 34, 34);
     });
     return true;
   }
   if (slot === "cue") {
     cloth("felt-green");
     c.save();
-    c.translate(w - 8, h - 22);
-    c.rotate(-0.22);
-    c.scale(0.31, 0.31);
+    // Centred on the card: the cue runs from x -490 (butt) to 0 (tip).
+    c.translate(w / 2, h / 2);
+    c.rotate(-0.24);
+    c.scale(0.28, 0.28);
+    c.translate(245, 0);
     drawCue(c, id);
     c.restore();
     return true;

@@ -677,13 +677,13 @@ function receive(m) {
       queue = Array.isArray(m.queue) ? m.queue : [];
       roomCode = m.code || null;
       names = Array.isArray(m.names)
-        ? m.names.map((n, i) => n || (i === 0 ? "Player 1" : "Player 2"))
+        ? [0, 1].map((i) => m.names[i] || "")
         : m.seat === 0
           ? ["You", "Opponent"]
           : ["Opponent", "You"];
-      const potted = shotRolled ? potsSince(m.balls) : [];
-      balls = m.balls;
-      groups = m.groups;
+      const potted = shotRolled && Array.isArray(m.balls) ? potsSince(m.balls) : [];
+      balls = Array.isArray(m.balls) ? m.balls : rack();
+      groups = Array.isArray(m.groups) ? m.groups : [null, null];
       lastHole = Array.isArray(m.lastHole) ? m.lastHole : [null, null];
       if (shotRolled) opening = false;
       before = null;

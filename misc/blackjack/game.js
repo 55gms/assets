@@ -52,12 +52,12 @@ export function playLocal({ stop, seat, chips, saveChips, hold, quick }, on) {
     round = new Round(s, shoe, [{ id: 0, bet: amount }]);
     round.deal();
     emit();
-    await wait(4 * 350 + 150);
-    if (stopped) return;
     if (round.phase === "play") {
       busy = false;
       return;
     }
+    await wait(4 * 350 + 150);
+    if (stopped) return;
     await finish();
   }
 
@@ -75,7 +75,7 @@ export function playLocal({ stop, seat, chips, saveChips, hold, quick }, on) {
     emit();
     const newStops = saveChips(bank);
     on({ t: "you", chips: bank, newStops, achievements: [] });
-    await wait(700);
+    await wait(250);
     if (stopped) return;
     round = null;
     bet = 0;

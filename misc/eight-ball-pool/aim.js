@@ -28,7 +28,17 @@ export function trace(balls, from, angle) {
   return { end: offset(from, angle, travel), hit };
 }
 
-export function planShot(balls, targets) {
+// skill.aim is the aim error in radians (0.028 was the original computer),
+// skill.power the spread of power in percent. only, when set, is the one
+// pocket index the computer may use (last-pocket rules on the 8). The plan
+// names the pocket it is playing for, for call-pocket rules.
+export function planShot(
+  balls,
+  targets,
+  skill = { aim: 0.028, power: 0 },
+  only = null,
+  rng = Math.random,
+) {
   const cue = balls[0];
   let best;
   // Prefer short, straight pots. The cue must reach the ghost ball
@@ -37,8 +47,13 @@ export function planShot(balls, targets) {
     const direct = angleTo(cue, b);
     const visible = trace(balls, cue, direct).hit === b;
     const score = (visible ? 3000 : 5000) + distance(cue, b);
-    if (!best || score < best.score) best = { score, angle: direct, power: 60 };
-    for (const pocket of pockets) {
+    if (!best || score < best.score) {
+      const near = pockets.reduce((a, p, i) =>
+        distance(b, p) < distance(b, pockets[a]) ? i : a, 0);
+      best = { score, angle: direct, power: 60, pocket: only ?? near };
+    }
+    for (const [index, pocket] of pockets.entries()) {
+      if (only !== null && index !== only) continue;
       const path = angleTo(b, pocket);
       const ghost = offset(b, path, -2 * R);
       if (!playable(ghost) || trace(balls, b, path).hit) continue;
@@ -54,10 +69,14 @@ export function planShot(balls, targets) {
         const needed = Math.sqrt(510 * run + 32000) / cut + approach * 0.52;
         let power = 5;
         while (power < 100 && shotSpeed(power) < needed) power++;
-        best = { score, angle, power };
+        best = { score, angle, power, pocket: index };
       }
     }
   }
-  best.angle += (Math.random() - 0.5) * 0.028;
+  best.angle += (rng() - 0.5) * skill.aim;
+  best.power = Math.max(
+    5,
+    Math.min(100, Math.round(best.power + (rng() - 0.5) * (skill.power || 0))),
+  );
   return best;
 }

@@ -9,7 +9,6 @@ import {
   angleTo,
   distance,
   rack,
-  canPlace,
   step,
   startShot,
 } from "./table.js";
@@ -20,7 +19,6 @@ import {
   finishRules,
   clockFoul,
   memo as freshMemo,
-  KITCHEN_X,
 } from "./league.js";
 import { say, EMOTES } from "./lines.js";
 import * as account from "./account.js";
@@ -926,18 +924,7 @@ account.onChange(() => {
 // A shot clock that ran out on a game in this browser.
 function clockRanOut() {
   deadline = null;
-  const turn = clockFoul(player, houseRules);
-  if (turn.kitchen && balls[0].x > KITCHEN_X) {
-    // clockFoul leaves the cue where it was; ball in hand starts behind
-    // the line, like finishRules' foul spots.
-    for (let i = 0; i < 12; i++) {
-      const spot = { x: 120 + (i % 3) * 64, y: 90 + Math.floor(i / 3) * 107 };
-      if (canPlace(balls, spot)) {
-        Object.assign(balls[0], spot);
-        break;
-      }
-    }
-  }
+  const turn = clockFoul(player, houseRules, balls);
   speak("yourFoul");
   beginTurn(turn);
 }

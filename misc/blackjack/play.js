@@ -96,7 +96,9 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
           el.setAttribute("aria-keyshortcuts", b.key);
           el.title = b.label + " (" + b.key + ")";
         }
-        if (b.style) for (const [k, v] of Object.entries(b.style)) el.style.setProperty(k, v);
+        if (b.style)
+          for (const [k, v] of Object.entries(b.style))
+            el.style.setProperty(k, v);
         el.onclick = () => {
           lastInput = Date.now();
           idleSaid = false;
@@ -134,7 +136,11 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     const redraw = () => bettingButtons(m);
     stakes[key] = stake;
     buttons([
-      { label: "Clear", disabled: !stake, onClick: () => ((stakes[key] = 0), redraw()) },
+      {
+        label: "Clear",
+        disabled: !stake,
+        onClick: () => ((stakes[key] = 0), redraw()),
+      },
       ...denoms.map((n, i) => ({
         label: n >= 1000 ? n / 1000 + "K" : String(n),
         cls: "chip",
@@ -167,7 +173,9 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       if (me.bet || pending) {
         pending = me.bet ? null : pending;
         return buttons([
-          "Bet " + fmt(me.bet || pending.amount) + " placed · waiting for the deal",
+          "Bet " +
+            fmt(me.bet || pending.amount) +
+            " placed · waiting for the deal",
         ]);
       }
       const { min } = limits(m);
@@ -194,7 +202,8 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       const seat = m.seats[typeof p?.id === "number" ? p.id : -1];
       if (seat) return buttons(["Waiting for " + seat.name]);
     }
-    if (!mine(m) && m.round && m.phase !== "done") return buttons(["Sitting this one out"]);
+    if (!mine(m) && m.round && m.phase !== "done")
+      return buttons(["Sitting this one out"]);
     buttons([]);
   }
 
@@ -206,10 +215,16 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     const leave = { label: "Back to the station", onClick: () => end(null) };
     if (m.mode !== "solo") {
       if (account.mode === "account" && chips < 5)
-        return buttons([{ label: "Reboard · 500", cls: "red", onClick: reboard }, leave]);
+        return buttons([
+          { label: "Reboard · 500", cls: "red", onClick: reboard },
+          leave,
+        ]);
       return buttons(["Out of table chips", leave]);
     }
-    if (chips < 5) return buttons([{ label: "Reboard · 500", cls: "red", onClick: reboard }]);
+    if (chips < 5)
+      return buttons([
+        { label: "Reboard · 500", cls: "red", onClick: reboard },
+      ]);
     return buttons(["Your bank is under this car's minimum", leave]);
   }
 
@@ -241,10 +256,12 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     let moment;
     if (s.blackjack) moment = "blackjack";
     else if (s.dealerBJ) moment = "dealerBlackjack";
-    else if ((s.charlie || s.suited || s.trips) && LINES[hostId]?.twist) moment = "twist";
+    else if ((s.charlie || s.suited || s.trips) && LINES[hostId]?.twist)
+      moment = "twist";
     else if (s.allBust) moment = null;
     else if (s.dealerBust && s.net > 0) moment = "dealerBust";
-    else if (!s.surrendered) moment = s.net > 0 ? "win" : s.net < 0 ? "loss" : "push";
+    else if (!s.surrendered)
+      moment = s.net > 0 ? "win" : s.net < 0 ? "loss" : "push";
     if (s.net > 0) {
       wins++;
       losses = 0;
@@ -281,7 +298,8 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       if (r.phase === "done" && prev?.round?.phase !== "done") results(m);
     }
     if (!r) bustSaid.clear();
-    if (pending && (m.phase !== "betting" || m.seats?.[m.you]?.bet)) pending = null;
+    if (pending && (m.phase !== "betting" || m.seats?.[m.you]?.bet))
+      pending = null;
     controls(m);
   }
 
@@ -290,7 +308,8 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     const m = last;
     if (!m || !conn || main.hidden) return;
     const waiting =
-      (m.phase === "betting" && !m.seats?.[m.you]?.bet && !pending) || myTurn(m);
+      (m.phase === "betting" && !m.seats?.[m.you]?.bet && !pending) ||
+      myTurn(m);
     if (!waiting) {
       lastInput = Date.now();
       idleSaid = false;

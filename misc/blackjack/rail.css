@@ -419,8 +419,11 @@ nav > button {
   outline: var(--px) solid var(--ink);
   box-shadow: 0 calc(2 * var(--px)) var(--ink);
   /* Punched notches down both sides. */
-  mask: radial-gradient(circle at 0 50%, #0000 0.32em, #000 0.34em) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 50%, #0000 0.32em, #000 0.34em) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 50%, #0000 0.32em, #000 0.34em) left / 51% 100%
+      no-repeat,
+    radial-gradient(circle at 100% 50%, #0000 0.32em, #000 0.34em) right / 51%
+      100% no-repeat;
 }
 .stop .face {
   width: 3.2em;
@@ -712,7 +715,16 @@ main {
   pointer-events: none;
   display: none;
   /* Keep the lamp and the chip stacks in the corners as painted. */
-  clip-path: polygon(0 0, 86% 0, 86% 22%, 100% 22%, 100% 100%, 12% 100%, 12% 76%, 0 76%);
+  clip-path: polygon(
+    0 0,
+    86% 0,
+    86% 22%,
+    100% 22%,
+    100% 100%,
+    12% 100%,
+    12% 76%,
+    0 76%
+  );
 }
 main.tinted #felt {
   display: block;

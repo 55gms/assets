@@ -124,7 +124,8 @@ $("#notice button").onclick = () => notice.close();
 // Board a table: a ticket for the stop first, when we know which stop.
 let boarding = null;
 function boardTrain(opts) {
-  if (opts.kind === "join" || opts.kind === "race" || opts.race) return go(opts);
+  if (opts.kind === "join" || opts.kind === "race" || opts.race)
+    return go(opts);
   boarding = opts;
   const stop = stopById(opts.stop);
   const face = hostSprite(stop.host);
@@ -195,7 +196,10 @@ function who() {
         const streak = account.profile.daily?.streak || 1;
         sound.stamp();
         toast(
-          "+" + fmt(granted) + " chips" + (streak > 1 ? " · " + streak + " days in a row" : ""),
+          "+" +
+            fmt(granted) +
+            " chips" +
+            (streak > 1 ? " · " + streak + " days in a row" : ""),
           null,
           "Daily ticket punched",
         );

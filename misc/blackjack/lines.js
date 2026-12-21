@@ -743,7 +743,13 @@ export const LINES = {
       "more of you.",
       "welcome. or the other thing.",
     ],
-    turn: ["your move.", "well.", "decide.", "it's waiting.", "the card is cold."],
+    turn: [
+      "your move.",
+      "well.",
+      "decide.",
+      "it's waiting.",
+      "the card is cold.",
+    ],
     twist: [
       "six. seven. eight. it remembers you. three to one.",
       "the old numbers. three to one.",
@@ -833,7 +839,13 @@ export const LINES = {
     ],
     push: ["Even.", "A draw between equals.", "Push. Again.", "Nobody blinks."],
     win: ["Yours.", "Well played.", "Collect it.", "Earned.", "Good hand."],
-    loss: ["Mine.", "Not this time.", "Close.", "The house. Again soon.", "Unlucky."],
+    loss: [
+      "Mine.",
+      "Not this time.",
+      "Close.",
+      "The house. Again soon.",
+      "Unlucky.",
+    ],
     streakWin: [
       "Three. You've learned the line.",
       "You play like you've ridden it twice.",

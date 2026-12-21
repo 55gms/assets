@@ -28,7 +28,12 @@ const FALLBACK = {
     ["first_win", "First Fare", "Win a hand.", 50],
     ["natural", "Natural", "Get a blackjack.", 100],
     ["express", "Express Line", "Win five hands in a row.", 250],
-    ["charlie", "Five-Card Charlie", "Win with five cards in the Dining Car.", 250],
+    [
+      "charlie",
+      "Five-Card Charlie",
+      "Win with five cards in the Dining Car.",
+      250,
+    ],
     ["suited", "Special Delivery", "A suited blackjack in the Mail Car.", 250],
     ["ghost_train", "Ghost Train", "Win with 6-7-8 in the Ghost Car.", 500],
     ["double_trouble", "Double Trouble", "Win ten doubled hands.", 200],
@@ -44,7 +49,9 @@ const FALLBACK = {
 export let catalogue = FALLBACK;
 export async function loadCatalogue() {
   try {
-    const res = await fetch(location.origin + "/assets/json/blackjack-shop.json");
+    const res = await fetch(
+      location.origin + "/assets/json/blackjack-shop.json",
+    );
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     if (Array.isArray(data.items)) {
@@ -151,7 +158,8 @@ function loadGuest() {
   saved.chips = Math.max(0, Math.floor(Number(saved.chips) || 0));
   saved.peak = Math.max(saved.chips, Math.floor(Number(saved.peak) || 0));
   saved.items = Array.isArray(saved.items) ? saved.items : [];
-  saved.equipped = saved.equipped && typeof saved.equipped === "object" ? saved.equipped : {};
+  saved.equipped =
+    saved.equipped && typeof saved.equipped === "object" ? saved.equipped : {};
   return saved;
 }
 let guest = null;
@@ -173,7 +181,8 @@ function guestProfile() {
     stats: null,
     daily: {
       ready: daily?.day !== today(),
-      streak: daily?.day === today() || daily?.day === today(-1) ? daily.streak : 0,
+      streak:
+        daily?.day === today() || daily?.day === today(-1) ? daily.streak : 0,
     },
   };
 }

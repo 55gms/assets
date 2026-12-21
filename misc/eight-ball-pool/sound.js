@@ -8,6 +8,10 @@ const voices = {
   ball: [0.55, 1150, 3290, 0.014, 0.68],
   rail: [0.45, 160, 441, 0.031, 0.34],
   pocket: [0.54, 119, 312, 0.047, 0.59],
+  // A coin dropped on the counter, a bell for a room opening, a chirp.
+  buy: [0.36, 1320, 2650, 0.05, 0.25],
+  unlock: [0.4, 660, 1650, 0.08, 0.12],
+  emote: [0.26, 940, 1880, 0.02, 0.3],
 };
 
 function sample(ctx, kind) {
@@ -37,6 +41,12 @@ function sample(ctx, kind) {
     hit(0.098, 0.8, 0.36);
   }
   if (kind === "press") hit(0.027, 1.35, 0.48);
+  if (kind === "buy") hit(0.075, 1.5, 0.75);
+  if (kind === "unlock") {
+    hit(0.11, 1.26, 0.8);
+    hit(0.22, 1.5, 0.9);
+  }
+  if (kind === "emote") hit(0.05, 1.19, 0.55);
   // Keep the loudest random transient below the mix headroom.
   let peak = 1;
   for (const value of data) peak = Math.max(peak, Math.abs(value));

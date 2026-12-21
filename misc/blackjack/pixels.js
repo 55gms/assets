@@ -810,6 +810,43 @@ function drawChip({ disc, box }, cx, cy, r, face, edge, square) {
   disc(cx, cy, Math.max(1, r - 3), shade(face, -0.3));
   disc(cx, cy, Math.max(1, r - 4), shade(face, 0.15));
 }
+// One chip seen from the side, for the stacks on the felt: a top face and a
+// striped edge. Stacked chips overlap so only the top one shows its face.
+export const CHIP_W = 17,
+  CHIP_H = 9,
+  CHIP_STEP = 3;
+export function chipSide(id, i) {
+  const { canvas, box } = surface(CHIP_W, CHIP_H);
+  const set = chipSet(id);
+  const face = set.faces[i % 4];
+  const ellipse = (cx, cy, rx, ry, color) => {
+    for (let y = -ry; y <= ry; y++) {
+      const w = Math.round(rx * Math.sqrt(1 - (y / (ry + 0.5)) ** 2));
+      box(cx - w, cy + y, 2 * w + 1, 1, color);
+    }
+  };
+  if (set.square) {
+    box(0, 1, CHIP_W, CHIP_H - 1, ink);
+    box(1, 2, CHIP_W - 2, 3, face);
+    box(1, 5, CHIP_W - 2, 2, shade(face, -0.4));
+    for (let x = 2; x < CHIP_W - 2; x += 3) box(x, 5, 1, 2, set.edge);
+    box(6, 3, 5, 1, shade(face, 0.3));
+    return canvas;
+  }
+  ellipse(8, 5, 8, 3, ink);
+  ellipse(8, 3, 8, 3, ink);
+  ellipse(8, 5, 7, 2, shade(face, -0.45));
+  box(1, 3, 15, 3, shade(face, -0.45));
+  for (const x of [2, 7, 12]) box(x, 4, 2, 2, set.edge);
+  ellipse(8, 3, 7, 2, face);
+  ellipse(8, 3, 4, 1, shade(face, -0.25));
+  box(6, 3, 5, 1, shade(face, 0.25));
+  box(3, 2, 1, 1, set.edge);
+  box(13, 2, 1, 1, set.edge);
+  box(8, 1, 1, 1, set.edge);
+  return canvas;
+}
+
 export function chipPreview(id) {
   const api = surface(44, 22);
   const set = chipSet(id);

@@ -9,6 +9,7 @@ import * as account from "./account.js";
 import { connect } from "./net.js";
 import { playLocal } from "./game.js";
 import { createView, summary, mine, myTurn } from "./view.js";
+import { createBetSpot, breakdown } from "./chips.js";
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => Math.floor(n).toLocaleString("en-US");
@@ -37,6 +38,14 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     calm,
     back: () => account.equipped("back"),
   });
+  const spot = createBetSpot({
+    main,
+    calm,
+    chipSet: () => account.equipped("chips"),
+  });
+  // Clicking the stack while betting takes its smallest chip back.
+  let takeChip = null;
+  spot.onTake = () => takeChip?.();
   let conn = null,
     opts = null,
     hostId = "ollie",
@@ -82,6 +91,7 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
   }
 
   function buttons(list) {
+    takeChip = null;
     actions.replaceChildren(
       ...list.map((b) => {
         if (typeof b === "string") {
@@ -104,7 +114,7 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
         el.onclick = () => {
           lastInput = Date.now();
           idleSaid = false;
-          b.onClick();
+          b.onClick(el);
         };
         return el;
       }),
@@ -149,16 +159,17 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       {
         label: "Clear",
         disabled: !stake,
-        onClick: () => ((stakes[key] = 0), redraw()),
+        onClick: () => ((stakes[key] = 0), spot.set(0), redraw()),
       },
       ...denoms.map((n, i) => ({
         label: "+" + (n >= 1000 ? n / 1000 + "K" : String(n)),
         cls: "chip",
         style: chipStyle(set, i),
         disabled: stake >= cap || n > cap,
-        onClick: () => {
+        onClick: (el) => {
           sound.chip();
           stakes[key] = Math.min(cap, stake + n);
+          spot.set(stakes[key], { from: el, index: i, list: denoms });
           redraw();
         },
       })),
@@ -170,6 +181,16 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       },
     ]);
     $("#bet").textContent = fmt(stake);
+    spot.set(stake, { list: denoms });
+    takeChip = () => {
+      const counts = breakdown(stake, denoms);
+      const i = counts.findIndex((c) => c > 0);
+      if (i < 0) return;
+      sound.chip();
+      stakes[key] = Math.max(0, stake - denoms[i]);
+      spot.set(stakes[key]);
+      redraw();
+    };
   }
 
   function repeatButtons(m) {
@@ -195,6 +216,12 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       },
     ]);
     $("#bet").textContent = fmt(stake);
+    // The same bet comes back out of the bank, ready to deal again.
+    const denoms = DENOMS[key] || DENOMS.platform;
+    const counts = breakdown(stake, denoms);
+    let top = counts.length - 1;
+    while (top > 0 && !counts[top]) top--;
+    spot.set(stake, { list: denoms, from: $("#bank"), index: top });
   }
 
   // What the bottom row offers, given the table as it now stands.
@@ -337,7 +364,16 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
         }
       });
       if (myTurn(m) && !myTurn(prev || {})) speak("turn", false);
-      if (r.phase === "done" && prev?.round?.phase !== "done") results(m);
+      if (r.phase === "done" && prev?.round?.phase !== "done") {
+        results(m);
+        if (me)
+          spot.settle(
+            me.hands.reduce((s, h) => s + h.bet, 0),
+            me.hands.reduce((s, h) => s + (h.net || 0), 0),
+            { house: $("#house"), bank: $("#bank") },
+          );
+      } else if (me && r.phase !== "done")
+        spot.set(me.hands.reduce((s, h) => s + h.bet, 0));
     }
     if (!r) bustSaid.clear();
     if (pending && (m.phase !== "betting" || m.seats?.[m.you]?.bet))
@@ -413,6 +449,7 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     wins = losses = 0;
     bustSaid.clear();
     view.clear();
+    spot.clear();
     quip.textContent = "";
     setHost(stopById(o.kind === "race" ? "platform" : o.stop).host);
     emoteBar(o.kind !== "solo");

@@ -731,6 +731,7 @@ main.tinted #felt {
 }
 main > header {
   position: absolute;
+  z-index: 2;
   top: 5%;
   left: 5%;
   display: grid;
@@ -745,6 +746,47 @@ main > header b {
 #where {
   color: var(--rim);
   font-size: 0.8em;
+}
+/* The table code for friends to join; click to copy. */
+#code {
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  padding: 0.15em 0.7em 0.25em;
+  font: inherit;
+  font-size: min(3.4dvh, 2.4vw);
+  line-height: 1;
+  background: var(--night);
+  color: var(--paper);
+  border: var(--px) solid var(--rim);
+  outline: var(--px) solid var(--ink);
+  box-shadow: 0 calc(2 * var(--px)) var(--ink);
+  cursor: pointer;
+}
+#code[hidden] {
+  display: none;
+}
+#code small {
+  font-size: 0.6em;
+  color: var(--rim);
+  text-transform: uppercase;
+}
+#code b {
+  color: var(--gold);
+  font-weight: 400;
+  font-size: 1.5em;
+  letter-spacing: 0.15em;
+}
+#code.copied small {
+  font-size: 0;
+}
+#code.copied small:after {
+  content: "Copied!";
+  font-size: calc(min(3.4dvh, 2.4vw) * 0.6);
 }
 aside {
   position: absolute;
@@ -1158,6 +1200,15 @@ dialog.ticket {
 
 /* Narrow and tall: the station stacks, the table tightens */
 @media (max-aspect-ratio: 6/5) {
+  #code {
+    left: auto;
+    right: 3%;
+    transform: none;
+    font-size: min(5vw, 3.4dvh);
+  }
+  #code.copied small:after {
+    font-size: calc(min(5vw, 3.4dvh) * 0.6);
+  }
   :root {
     --card: min(18vw, 13dvh);
     --type: min(5.2vw, 4dvh);

@@ -63,3 +63,58 @@ export function chime(net) {
     note(2.01 * f, 2 * f, 0.25, i * 0.11, 0.012, "square");
   });
 }
+// A short burst of filtered noise: a punch, a stamp, a coin drop.
+function thud(freq, duration, volume = 0.12, delay = 0) {
+  if (!ctx || !enabled) return;
+  const length = Math.floor(ctx.sampleRate * duration),
+    buffer = ctx.createBuffer(1, length, ctx.sampleRate),
+    data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++)
+    data[i] = (Math.random() - 0.5) * volume * (1 - i / length) ** 2;
+  const src = ctx.createBufferSource(),
+    filter = ctx.createBiquadFilter();
+  src.buffer = buffer;
+  filter.type = "bandpass";
+  filter.frequency.value = freq;
+  src.connect(filter).connect(ctx.destination);
+  src.start(ctx.currentTime + delay);
+}
+// The kiosk's till: a drawer and two bells.
+export function buy() {
+  thud(900, 0.08, 0.5);
+  note(1318, 1318, 0.18, 0.05, 0.035, "square");
+  note(1760, 1760, 0.3, 0.12, 0.03, "triangle");
+}
+// A new stop on the line: the ticket punch, then a two-tone horn.
+export function unlockStop() {
+  thud(2600, 0.05, 0.6);
+  for (const [f, d] of [
+    [311, 0.12],
+    [392, 0.12],
+    [311, 0.62],
+    [392, 0.62],
+  ])
+    note(f, f * 0.99, 0.42, d, 0.04, "sawtooth");
+  note(784, 784, 0.6, 1.08, 0.03, "triangle");
+}
+// A stamp in the book: a thud and a little rising bell.
+export function stamp() {
+  thud(260, 0.12, 0.9);
+  [880, 1108, 1318].forEach((f, i) =>
+    note(f, f, 0.28, 0.12 + i * 0.07, 0.03, "triangle"),
+  );
+}
+// A speech bubble popping up over a seat.
+export function emote() {
+  note(660, 990, 0.09, 0, 0.035, "square");
+  note(990, 1320, 0.07, 0.07, 0.02, "square");
+}
+// The last seconds of someone's turn.
+export function tick() {
+  note(1568, 1568, 0.03, 0, 0.02, "square");
+}
+// Chips pushed onto the line.
+export function chip() {
+  thud(3200, 0.04, 0.35);
+  thud(2400, 0.04, 0.25, 0.05);
+}

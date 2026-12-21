@@ -235,11 +235,11 @@ export function stopOpen(id) {
 export function lockReason(it) {
   if (it.achievement) {
     const a = catalogue.achievements.find((x) => x.id === it.achievement);
-    return "Stamp: " + (a?.name || it.achievement);
+    return "Unlock the achievement " + (a?.name || it.achievement);
   }
   if (it.stop && !stopOpen(it.stop)) {
     const s = STOPS.find((x) => x.id === it.stop);
-    return "Opens with " + (s?.name || it.stop);
+    return "Unlock the " + (s?.name || it.stop) + " table first";
   }
   return "";
 }
@@ -251,7 +251,7 @@ const NOTES = {
   sign_in: "Sign in again to do that.",
 };
 export const errorText = (e) =>
-  NOTES[e?.code] || "The kiosk is closed. Try again in a moment.";
+  NOTES[e?.code] || "The shop isn't answering. Try again in a moment.";
 
 export async function buy(id) {
   const it = item(id);

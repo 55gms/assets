@@ -216,24 +216,24 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
     if (m.mode !== "solo") {
       if (account.mode === "account" && chips < 5)
         return buttons([
-          { label: "Reboard · 500", cls: "red", onClick: reboard },
+          { label: "Restart with 500 chips", cls: "red", onClick: reboard },
           leave,
         ]);
       return buttons(["Out of table chips", leave]);
     }
     if (chips < 5)
       return buttons([
-        { label: "Reboard · 500", cls: "red", onClick: reboard },
+        { label: "Restart with 500 chips", cls: "red", onClick: reboard },
       ]);
     return buttons(["Your bank is under this car's minimum", leave]);
   }
 
   async function reboard() {
-    buttons(["Punching a fresh ticket"]);
+    buttons(["Getting you 500 chips…"]);
     try {
       await account.reboard();
     } catch {
-      return end("Could not reboard just now. Try again in a moment.");
+      return end("Could not restart just now. Try again in a moment.");
     }
     if (conn.setChips) conn.setChips(account.profile.chips);
     else restart();
@@ -399,7 +399,9 @@ export function createTable({ main, gate, calm, onEnd, onNewStop, onStamp }) {
       try {
         token = await account.token();
       } catch {
-        return end("Could not check your ticket. Try again in a moment.");
+        return end(
+          "Could not sign you in to the table. Try again in a moment.",
+        );
       }
     }
     if (opts !== o) return;

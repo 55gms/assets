@@ -71,13 +71,13 @@ export function createMenu({ board, toast, signIn }) {
     const form = el("form", "code");
     const input = el("input");
     input.maxLength = 6;
-    input.placeholder = "CODE";
+    input.placeholder = "ENTER CODE";
     input.autocomplete = "off";
     input.spellcheck = false;
     input.setAttribute("aria-label", "Table code");
     input.oninput = () =>
       (input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-    const join = el("button", "", "Join");
+    const join = el("button", "", "Join with code");
     join.type = "submit";
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -119,21 +119,25 @@ export function createMenu({ board, toast, signIn }) {
       "Best bank " +
         fmt(p.peak) +
         (next
-          ? ". " + next.name + " opens at " + fmt(next.unlock) + "."
-          : ". Every stop is open."),
+          ? ". Next table to unlock: " +
+            next.name +
+            ", at a bank of " +
+            fmt(next.unlock) +
+            "."
+          : ". Every table is unlocked."),
     );
   }
   const unlockText = (stop) =>
-    "Opens when your bank reaches " + fmt(stop.unlock);
+    "Locked · reach a bank of " + fmt(stop.unlock) + " to unlock";
 
   function soloLine() {
     open(
-      "Ride solo",
+      "Play solo",
       peakNote(),
       line(
         (stop) => [
           button(
-            "Board",
+            "Play",
             () => (close(), board({ kind: "solo", stop: stop.id })),
             "red",
           ),
@@ -149,8 +153,8 @@ export function createMenu({ board, toast, signIn }) {
       "p",
       "note",
       guest
-        ? "Up to five at a table. Guests sit with 500 table chips that last the visit."
-        : "Up to five at a table. You bet your own chips.",
+        ? "Up to five players at a table. Quick join puts you at a public table. Host makes a private table and gives you a code for friends to join. Guests play with 500 chips that last the visit."
+        : "Up to five players at a table. Quick join puts you at a public table. Host makes a private table and gives you a code for friends to join. You bet your own chips.",
     );
     const join = el("div", "row-tools");
     join.append(
@@ -161,14 +165,16 @@ export function createMenu({ board, toast, signIn }) {
       }),
     );
     open(
-      "Shared table",
+      "Multiplayer",
       intro,
       join,
-      guest ? signInNote("Guests can sit on the platform only.") : el("span"),
+      guest
+        ? signInNote("Guests can only play at the first table.")
+        : el("span"),
       line(
         (stop) => [
           button(
-            "Find a seat",
+            "Quick join",
             () => (
               close(),
               board({ kind: "quick", stop: stop.id, name: account.guestName() })
@@ -176,7 +182,7 @@ export function createMenu({ board, toast, signIn }) {
             "red",
           ),
           button(
-            "Host",
+            "Host (get a code)",
             () => (
               close(),
               board({ kind: "host", stop: stop.id, name: account.guestName() })
@@ -199,7 +205,7 @@ export function createMenu({ board, toast, signIn }) {
       el(
         "p",
         "",
-        "Two to four riders. Everyone starts with 1,000 race chips; your own chips stay in your pocket.",
+        "Multiplayer race for two to four players. Everyone starts with 1,000 race chips; your own chips stay in your pocket.",
       ),
       el(
         "p",
@@ -220,7 +226,7 @@ export function createMenu({ board, toast, signIn }) {
         "red",
       ),
       button(
-        "Host a race",
+        "Host a race (get a code)",
         () => (
           close(),
           board({
@@ -242,7 +248,7 @@ export function createMenu({ board, toast, signIn }) {
         ),
       ),
     );
-    open("Express race", how, buttons, join);
+    open("Race", how, buttons, join);
   }
 
   function shop(slot = "back") {
@@ -254,7 +260,13 @@ export function createMenu({ board, toast, signIn }) {
       t.setAttribute("aria-selected", s === slot);
       tabs.append(t);
     }
-    const wallet = el("p", "note", "Chips " + fmt(account.profile.chips));
+    const wallet = el(
+      "p",
+      "note",
+      "Your chips: " +
+        fmt(account.profile.chips) +
+        ". Win chips at the tables and spend them here.",
+    );
     const grid = el("ul", "shelf");
     const items = account
       .itemsFor(slot)
@@ -302,7 +314,7 @@ export function createMenu({ board, toast, signIn }) {
     parts.push(
       items.length ? grid : el("p", "note", "Nothing on this shelf yet."),
     );
-    open("Kiosk", ...parts);
+    open("Shop", ...parts);
     body.querySelector('[aria-selected="true"]')?.focus();
   }
   async function run(task, slot) {
@@ -319,7 +331,7 @@ export function createMenu({ board, toast, signIn }) {
     const parts = [];
     const p = account.profile;
     if (account.mode !== "account")
-      parts.push(signInNote("Stamps are collected on 55GMS accounts."));
+      parts.push(signInNote("Achievements are saved on 55GMS accounts."));
     else if (p.stats)
       parts.push(
         el(
@@ -345,19 +357,20 @@ export function createMenu({ board, toast, signIn }) {
         account.item(a.item) ||
         account.catalogue.items.find((i) => i.achievement === a.id);
       if (gift) prize.push(gift.name);
-      li.append(el("span", "prize", prize.join(" + ")));
-      if (got) li.append(el("i", "inked", "Stamped"));
+      if (prize.length)
+        li.append(el("span", "prize", "Reward: " + prize.join(" + ")));
+      if (got) li.append(el("i", "inked", "Unlocked"));
       book.append(li);
     }
-    open("Stamps", ...parts, book);
+    open("Achievements", ...parts, book);
   }
 
   async function ranks() {
-    const status = el("p", "note", "Fetching the timetable");
+    const status = el("p", "note", "Loading the leaderboard…");
     open(
-      "Top riders",
+      "Leaderboard",
       account.mode !== "account"
-        ? signInNote("Sign in to get on the board.")
+        ? signInNote("Sign in to get on the leaderboard.")
         : el("span"),
       status,
     );
@@ -365,15 +378,15 @@ export function createMenu({ board, toast, signIn }) {
     try {
       top = await account.leaderboard();
     } catch {
-      status.textContent = "The timetable isn't posted right now.";
+      status.textContent = "The leaderboard couldn't load. Try again later.";
       return;
     }
-    if (panel.hidden || title.textContent !== "Top riders") return;
+    if (panel.hidden || title.textContent !== "Leaderboard") return;
     if (!top.length) {
-      status.textContent = "Nobody has ridden yet. Be first.";
+      status.textContent = "Nobody has played yet. Be first.";
       return;
     }
-    status.textContent = "Ranked by best bank.";
+    status.textContent = "Ranked by best bank ever reached.";
     const list = el("ol", "ranks");
     top.forEach((r, i) => {
       const li = el("li", r.handle === account.profile.handle ? "me" : "");

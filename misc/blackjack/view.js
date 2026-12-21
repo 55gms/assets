@@ -273,7 +273,7 @@ export function createView({ main, back, gate, calm }) {
     const stop = stopById(m.stop);
     $("#where").textContent =
       m.mode === "race"
-        ? "Express · hand " +
+        ? "Race · hand " +
           Math.max(1, m.race?.hand || 1) +
           " of " +
           (m.race?.of || 10)

@@ -82,6 +82,23 @@ export function createView({ main, back, gate, calm }) {
     bench = $("#hands"),
     result = $("#result"),
     clock = $("#clock");
+  // The table code, big enough to read out and click to copy, for friends to join.
+  const codeBadge = document.createElement("button");
+  codeBadge.id = "code";
+  codeBadge.type = "button";
+  codeBadge.hidden = true;
+  codeBadge.addEventListener("click", () => {
+    const code = codeBadge.dataset.code;
+    if (!code) return;
+    navigator.clipboard?.writeText(code).then(
+      () => {
+        codeBadge.classList.add("copied");
+        setTimeout(() => codeBadge.classList.remove("copied"), 1500);
+      },
+      () => {},
+    );
+  });
+  main.append(codeBadge);
   let state = null, // the last message drawn
     shown = null, // the round as drawn so far
     stale = true, // the next round on the table is a new one
@@ -260,7 +277,19 @@ export function createView({ main, back, gate, calm }) {
           Math.max(1, m.race?.hand || 1) +
           " of " +
           (m.race?.of || 10)
-        : stop.name + (m.code ? " · code " + m.code : "");
+        : stop.name;
+    const code = m.mode !== "race" && m.code ? String(m.code) : "";
+    codeBadge.hidden = !code;
+    if (code !== codeBadge.dataset.code) {
+      codeBadge.dataset.code = code;
+      codeBadge.replaceChildren(
+        Object.assign(document.createElement("small"), {
+          textContent: "Table code",
+        }),
+        Object.assign(document.createElement("b"), { textContent: code }),
+      );
+      codeBadge.title = "Copy the code for friends to join";
+    }
 
     const dealer = r?.dealer || [];
     house.replaceChildren(

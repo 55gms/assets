@@ -126,8 +126,29 @@ const suits = [
 
 // Card backs. Each paints the 30 by 42 field inside the paper edge, from
 // (3, 3). The first is what any id this file does not know gets.
-const fork = ["#.#.#", "#.#.#", "#####", ".###.", "..#..", "..#..", "..#..", "..#..", "..#.."];
-const knife = ["..#", ".##", "###", "###", "###", ".##", ".#.", ".#.", ".#.", ".#."];
+const fork = [
+  "#.#.#",
+  "#.#.#",
+  "#####",
+  ".###.",
+  "..#..",
+  "..#..",
+  "..#..",
+  "..#..",
+  "..#..",
+];
+const knife = [
+  "..#",
+  ".##",
+  "###",
+  "###",
+  "###",
+  ".##",
+  ".#.",
+  ".#.",
+  ".#.",
+  ".#.",
+];
 const horn = [".....##", "#...###", "######.", "######.", "#...###", ".....##"];
 const BACKS = {
   // Navy with one gold star. Standard issue.
@@ -171,7 +192,8 @@ const BACKS = {
   "back-dining"({ box, stamp, disc }) {
     box(3, 3, 30, 42, "#7a1f35");
     for (let y = 3, row = 0; y < 45; y += 3, row++)
-      for (let x = 3 + (row % 2) * 3; x < 33; x += 6) box(x, y, 3, 3, "#93304a");
+      for (let x = 3 + (row % 2) * 3; x < 33; x += 6)
+        box(x, y, 3, 3, "#93304a");
     box(7, 10, 22, 28, "#f2ece0");
     box(7, 10, 22, 1, "#fffaf0");
     disc(18, 24, 7, "#c9c0ae");
@@ -194,16 +216,27 @@ const BACKS = {
     disc(14, 20, 7, "#efe3c6");
     text("21", 9, 17, 1, "#4a4a6a");
     for (const y of [32, 36, 40])
-      for (let x = 4; x < 32; x++) box(x, y + Math.round(Math.sin(x / 2.2)), 1, 1, "#4a4a6a");
+      for (let x = 4; x < 32; x++)
+        box(x, y + Math.round(Math.sin(x / 2.2)), 1, 1, "#4a4a6a");
   },
   // A crescent moon over drawn curtains.
   "back-moon"({ box, disc }) {
     box(3, 3, 30, 42, "#2b2156");
-    for (const [x, y] of [[13, 7], [23, 9], [12, 37], [22, 40], [17, 5], [24, 30]])
+    for (const [x, y] of [
+      [13, 7],
+      [23, 9],
+      [12, 37],
+      [22, 40],
+      [17, 5],
+      [24, 30],
+    ])
       box(x, y, 1, 1, "#d9ccff");
     disc(18, 22, 7, "#ffe7a3");
     disc(21, 19, 6, "#2b2156");
-    for (const [x, dir] of [[3, 1], [33, -1]]) {
+    for (const [x, dir] of [
+      [3, 1],
+      [33, -1],
+    ]) {
       for (let y = 3; y < 45; y++) {
         const w = 6 - Math.round(2 * Math.sin(y / 6));
         box(dir > 0 ? x : x - w, y, w, 1, "#8e2038");
@@ -219,9 +252,15 @@ const BACKS = {
     ctx.fillStyle = "#1e3a30";
     for (let k = 0; k < 24; k++) {
       const a = (k * Math.PI) / 12;
-      ctx.fillRect(Math.round(19 + 13 * Math.cos(a)), Math.round(24 + 13 * Math.sin(a)), 1, 1);
+      ctx.fillRect(
+        Math.round(19 + 13 * Math.cos(a)),
+        Math.round(24 + 13 * Math.sin(a)),
+        1,
+        1,
+      );
     }
-    for (let y = 3; y < 12; y++) box(17 + Math.round((y - 3) / 5), y, 1, 1, "#5a6470");
+    for (let y = 3; y < 12; y++)
+      box(17 + Math.round((y - 3) / 5), y, 1, 1, "#5a6470");
     box(14, 11, 11, 2, ink);
     box(15, 10, 9, 1, "#5a6470");
     box(13, 13, 13, 15, ink);
@@ -240,7 +279,12 @@ const BACKS = {
     for (let k = 0; k < 9; k++) {
       const a = Math.PI * (0.1 + (0.8 * k) / 8);
       for (let r = 7; r < 40; r++)
-        ctx.fillRect(Math.round(18 - r * Math.cos(a)), Math.round(41 - r * Math.sin(a)), 1, 1);
+        ctx.fillRect(
+          Math.round(18 - r * Math.cos(a)),
+          Math.round(41 - r * Math.sin(a)),
+          1,
+          1,
+        );
     }
     box(4, 4, 28, 1, "#7a5418");
     box(4, 43, 28, 1, "#7a5418");
@@ -289,34 +333,93 @@ export function playingCard(c, back = "back-star") {
 // Each brings its own colours, hat and one thing about the face.
 const capHats = {
   ollie: {
-    crown: "#273d76", hi: "#536ba5", hi2: "#8296c8", dark: "#182855",
-    band: red, bandHi: "#ff8d72", trim: gold, visor: "#273d76",
-    visorEdge: "#526397", visorHi: "#96bce6", badge: [star, gold, "#b3592d"],
+    crown: "#273d76",
+    hi: "#536ba5",
+    hi2: "#8296c8",
+    dark: "#182855",
+    band: red,
+    bandHi: "#ff8d72",
+    trim: gold,
+    visor: "#273d76",
+    visorEdge: "#526397",
+    visorHi: "#96bce6",
+    badge: [star, gold, "#b3592d"],
   },
   pell: {
-    crown: "#244a38", hi: "#3d6b52", hi2: "#5e8b70", dark: "#173326",
-    band: "#7c2a3a", bandHi: "#a8495a", trim: "#d9a441", visor: "#1b1f2a",
-    visorEdge: "#3a4152", visorHi: "#5a6478", badge: [horn, "#d9a441", "#7a5418"],
+    crown: "#244a38",
+    hi: "#3d6b52",
+    hi2: "#5e8b70",
+    dark: "#173326",
+    band: "#7c2a3a",
+    bandHi: "#a8495a",
+    trim: "#d9a441",
+    visor: "#1b1f2a",
+    visorEdge: "#3a4152",
+    visorHi: "#5a6478",
+    badge: [horn, "#d9a441", "#7a5418"],
   },
   ghost: {
-    crown: "#4a5670", hi: "#6d7a96", hi2: "#8d99b4", dark: "#323b52",
-    band: "#5d6b84", bandHi: "#8796ae", trim: "#a9b6c6", visor: "#3a4560",
-    visorEdge: "#56627d", visorHi: "#bfe6e8", badge: [star, "#a9b6c6", "#56627d"],
+    crown: "#4a5670",
+    hi: "#6d7a96",
+    hi2: "#8d99b4",
+    dark: "#323b52",
+    band: "#5d6b84",
+    bandHi: "#8796ae",
+    trim: "#a9b6c6",
+    visor: "#3a4560",
+    visorEdge: "#56627d",
+    visorHi: "#bfe6e8",
+    badge: [star, "#a9b6c6", "#56627d"],
   },
   stationmaster: {
-    crown: "#1a1d33", hi: "#34385a", hi2: "#4d5380", dark: "#0e1022",
-    band: "#232744", bandHi: "#232744", trim: gold, visor: "#0e1022",
-    visorEdge: "#e0a93a", visorHi: "#4d5380", braid: true,
-    badge: [["#.###.#", "##...##", ".#.#.#.", "##...##", "#.###.#"], gold, "#8a5a1a"],
+    crown: "#1a1d33",
+    hi: "#34385a",
+    hi2: "#4d5380",
+    dark: "#0e1022",
+    band: "#232744",
+    bandHi: "#232744",
+    trim: gold,
+    visor: "#0e1022",
+    visorEdge: "#e0a93a",
+    visorHi: "#4d5380",
+    braid: true,
+    badge: [
+      ["#.###.#", "##...##", ".#.#.#.", "##...##", "#.###.#"],
+      gold,
+      "#8a5a1a",
+    ],
   },
 };
 const HOSTS = {
   ollie: { body: "#96bce6", light: "#d4efff", belly: "#fffef1", eyes: "round" },
-  marguerite: { body: "#f0a487", light: "#ffd8c4", belly: "#fff4e8", eyes: "round", hat: "toque" },
+  marguerite: {
+    body: "#f0a487",
+    light: "#ffd8c4",
+    belly: "#fff4e8",
+    eyes: "round",
+    hat: "toque",
+  },
   pell: { body: "#9fc3a0", light: "#d6ecd0", belly: "#fbfbef", eyes: "round" },
-  dot: { body: "#b2a1df", light: "#e1d8fa", belly: "#fdf8ff", eyes: "droop", hat: "nightcap" },
-  ghost: { body: "#a9d8dc", light: "#e2f8fa", belly: "#f7ffff", eyes: "hollow", alpha: 0.72 },
-  stationmaster: { body: "#8da2c0", light: "#c9d6ea", belly: "#f4f1e6", eyes: "brow" },
+  dot: {
+    body: "#b2a1df",
+    light: "#e1d8fa",
+    belly: "#fdf8ff",
+    eyes: "droop",
+    hat: "nightcap",
+  },
+  ghost: {
+    body: "#a9d8dc",
+    light: "#e2f8fa",
+    belly: "#f7ffff",
+    eyes: "hollow",
+    alpha: 0.72,
+  },
+  stationmaster: {
+    body: "#8da2c0",
+    light: "#c9d6ea",
+    belly: "#f4f1e6",
+    eyes: "brow",
+  },
 };
 export const HOST_IDS = Object.keys(HOSTS);
 
@@ -331,8 +434,35 @@ export function host(id, menu = false) {
     }
   }
   function capHat() {
-    bands(3, [[23, 1], [16, 2], [11, 2], [7, 3], [5, 6], [7, 3], [10, 3], [12, 5], [15, 2], [20, 2]], ink);
-    bands(5, [[23, 1], [16, 2], [11, 2], [8, 3], [7, 4], [9, 2], [12, 3]], cap.crown);
+    bands(
+      3,
+      [
+        [23, 1],
+        [16, 2],
+        [11, 2],
+        [7, 3],
+        [5, 6],
+        [7, 3],
+        [10, 3],
+        [12, 5],
+        [15, 2],
+        [20, 2],
+      ],
+      ink,
+    );
+    bands(
+      5,
+      [
+        [23, 1],
+        [16, 2],
+        [11, 2],
+        [8, 3],
+        [7, 4],
+        [9, 2],
+        [12, 3],
+      ],
+      cap.crown,
+    );
     box(16, 7, 25, 2, cap.hi);
     box(11, 9, 12, 2, cap.hi);
     box(9, 11, 5, 2, cap.hi2);
@@ -361,7 +491,11 @@ export function host(id, menu = false) {
     for (const bx of [13, 48]) box(bx, 18, 3, 3, cap.trim);
   }
   function toque() {
-    const puffs = [[21, 9, 6], [32, 7, 7], [43, 9, 6]];
+    const puffs = [
+      [21, 9, 6],
+      [32, 7, 7],
+      [43, 9, 6],
+    ];
     for (const [x, y, r] of puffs) disc(x, y, r + 1, ink);
     for (const [x, y, r] of puffs) disc(x, y, r, "#dcd6e6");
     for (const [x, y, r] of puffs) disc(x - 1, y - 1, r - 1, "#fbfaf4");
@@ -373,12 +507,38 @@ export function host(id, menu = false) {
   function nightcap(t) {
     // The tail droops off one side and swings a little with the train.
     const sway = calm ? 0 : [0, 0, 1, 1, 1, 0, 0, -1][t % 8];
-    for (let i = 0; i < 9; i++) box(40 + i * 2, 6 + i * 2 + (i > 4 ? sway : 0), 8 - (i >> 1), 5, ink);
-    for (let i = 0; i < 9; i++) box(41 + i * 2, 7 + i * 2 + (i > 4 ? sway : 0), 6 - (i >> 1), 3, i % 3 ? "#3c4b8f" : "#e9e6ff");
+    for (let i = 0; i < 9; i++)
+      box(40 + i * 2, 6 + i * 2 + (i > 4 ? sway : 0), 8 - (i >> 1), 5, ink);
+    for (let i = 0; i < 9; i++)
+      box(
+        41 + i * 2,
+        7 + i * 2 + (i > 4 ? sway : 0),
+        6 - (i >> 1),
+        3,
+        i % 3 ? "#3c4b8f" : "#e9e6ff",
+      );
     disc(58, 27 + sway, 4, ink);
     disc(58, 27 + sway, 3, "#fbf7ff");
-    bands(6, [[21, 2], [16, 3], [13, 4], [11, 6]], ink);
-    bands(7, [[22, 2], [17, 3], [14, 4], [12, 5]], "#3c4b8f");
+    bands(
+      6,
+      [
+        [21, 2],
+        [16, 3],
+        [13, 4],
+        [11, 6],
+      ],
+      ink,
+    );
+    bands(
+      7,
+      [
+        [22, 2],
+        [17, 3],
+        [14, 4],
+        [12, 5],
+      ],
+      "#3c4b8f",
+    );
     for (const y of [10, 15]) box(15, y, 34, 2, "#e9e6ff");
     box(9, 19, 46, 6, ink);
     box(10, 20, 44, 4, "#f4f0ff");
@@ -393,9 +553,47 @@ export function host(id, menu = false) {
       bob = [0, 0, -1, -2, -2, -1, 0, 1][t % 8];
     ctx.save();
     ctx.translate(0, bob);
-    bands(16, [[19, 3], [15, 4], [12, 5], [10, 8], [9, 10], [8, 7], [6, 3], [8, 2], [12, 2]], ink);
-    bands(18, [[20, 3], [16, 4], [14, 4], [12, 8], [11, 10], [10, 6], [9, 3], [13, 2]], look.body);
-    bands(22, [[18, 3], [15, 4], [13, 13], [14, 6], [16, 4], [20, 3]], look.light);
+    bands(
+      16,
+      [
+        [19, 3],
+        [15, 4],
+        [12, 5],
+        [10, 8],
+        [9, 10],
+        [8, 7],
+        [6, 3],
+        [8, 2],
+        [12, 2],
+      ],
+      ink,
+    );
+    bands(
+      18,
+      [
+        [20, 3],
+        [16, 4],
+        [14, 4],
+        [12, 8],
+        [11, 10],
+        [10, 6],
+        [9, 3],
+        [13, 2],
+      ],
+      look.body,
+    );
+    bands(
+      22,
+      [
+        [18, 3],
+        [15, 4],
+        [13, 13],
+        [14, 6],
+        [16, 4],
+        [20, 3],
+      ],
+      look.light,
+    );
     box(14, 29, 31, 13, look.belly);
     box(16, 42, 26, 6, look.belly);
     box(19, 48, 18, 3, look.belly);
@@ -486,7 +684,12 @@ export function host(id, menu = false) {
     } else stamp(["#.....#", ".#####."], 28, 39, ink);
     if (id === "pell") {
       // A waxed handlebar moustache.
-      const tash = ["#...####.####...#", "##.#####.#####.##", ".#######.#######.", "..#####...#####.."];
+      const tash = [
+        "#...####.####...#",
+        "##.#####.#####.##",
+        ".#######.#######.",
+        "..#####...#####..",
+      ];
       stamp(tash, 24, 36, "#5b341f");
       box(27, 37, 4, 1, "#8a5634");
       box(34, 37, 4, 1, "#8a5634");
@@ -501,9 +704,25 @@ export function host(id, menu = false) {
     }
     if (id === "stationmaster") {
       // A grey beard over the coat, with the mouth showing through.
-      bands(40, [[19, 3], [17, 4], [18, 3], [20, 3], [23, 2], [27, 2]], "#d5d9e2");
+      bands(
+        40,
+        [
+          [19, 3],
+          [17, 4],
+          [18, 3],
+          [20, 3],
+          [23, 2],
+          [27, 2],
+        ],
+        "#d5d9e2",
+      );
       for (let y = 43; y < 56; y += 3) box(22 + (y % 2), y, 20, 1, "#b2b8c6");
-      stamp(["##..........##", ".############.", "..####..####.."], 25, 38, "#e8ebf0");
+      stamp(
+        ["##..........##", ".############.", "..####..####.."],
+        25,
+        38,
+        "#e8ebf0",
+      );
       if (mood === 1) box(29, 42, 6, 3, ink);
       else box(28, 42, 8, 1, mood === 2 ? ink : "#6b5466");
     }
@@ -580,7 +799,13 @@ function drawChip({ disc, box }, cx, cy, r, face, edge, square) {
   disc(cx, cy, r, face);
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;
-    box(Math.round(cx + (r - 1) * Math.cos(a)), Math.round(cy + (r - 1) * Math.sin(a)), 1, 1, edge);
+    box(
+      Math.round(cx + (r - 1) * Math.cos(a)),
+      Math.round(cy + (r - 1) * Math.sin(a)),
+      1,
+      1,
+      edge,
+    );
   }
   disc(cx, cy, Math.max(1, r - 3), shade(face, -0.3));
   disc(cx, cy, Math.max(1, r - 4), shade(face, 0.15));
@@ -611,7 +836,8 @@ export function feltSwatch(id) {
   box(1, 1, 38, 22, "#7a3a22");
   box(3, 3, 34, 18, base);
   for (let y = 4; y < 20; y += 3)
-    for (let x = 4 + (y % 2) * 2; x < 36; x += 4) box(x, y, 1, 1, shade(base, 0.12));
+    for (let x = 4 + (y % 2) * 2; x < 36; x += 4)
+      box(x, y, 1, 1, shade(base, 0.12));
   for (let x = 5; x < 35; x += 3) {
     box(x, 5, 2, 1, shade(base, 0.45));
     box(x, 18, 2, 1, shade(base, 0.45));
@@ -619,7 +845,12 @@ export function feltSwatch(id) {
   // Sacking with a faded post horn; fog lying in bands.
   if (id === "felt-mailbag") stamp(horn, 17, 9, shade(base, 0.3));
   if (id === "felt-fog")
-    for (const [x, y, w] of [[5, 8, 14], [16, 12, 18], [8, 15, 12]]) box(x, y, w, 2, shade(base, 0.25));
+    for (const [x, y, w] of [
+      [5, 8, 14],
+      [16, 12, 18],
+      [8, 15, 12],
+    ])
+      box(x, y, w, 2, shade(base, 0.25));
   return canvas;
 }
 
@@ -650,7 +881,10 @@ function person(o) {
 const AVATARS = {
   // Coat, scarf, the 11:52 home.
   "avatar-commuter": person({
-    bg: "#3b5b8f", coat: "#2a2f4a", skin: "#f1c48e", collar: "#c8364d",
+    bg: "#3b5b8f",
+    coat: "#2a2f4a",
+    skin: "#f1c48e",
+    collar: "#c8364d",
     draw({ box }) {
       box(5, 4, 14, 4, ink);
       box(6, 5, 12, 3, "#6b6f7a");
@@ -662,7 +896,9 @@ const AVATARS = {
   }),
   // Headphones on, essay due at nine.
   "avatar-student": person({
-    bg: "#5a4a8a", coat: "#3a6a5a", skin: "#c98a5a",
+    bg: "#5a4a8a",
+    coat: "#3a6a5a",
+    skin: "#c98a5a",
     draw({ box }) {
       box(6, 4, 12, 4, "#2a1a14");
       box(5, 6, 3, 3, "#2a1a14");
@@ -680,7 +916,10 @@ const AVATARS = {
   }),
   // Plays the same three chords between stations.
   "avatar-busker": person({
-    bg: "#3a6a5a", coat: "#4a3a2a", skin: "#c9875a", collar: "#e8a33a",
+    bg: "#3a6a5a",
+    coat: "#4a3a2a",
+    skin: "#c9875a",
+    collar: "#e8a33a",
     draw({ box }) {
       box(6, 3, 12, 5, ink);
       box(7, 4, 10, 4, "#c8364d");
@@ -692,7 +931,10 @@ const AVATARS = {
   }),
   // Holding the map upside down since Platform Nine.
   "avatar-tourist": person({
-    bg: "#7ac0d8", coat: "#e8a33a", skin: "#f6c9a0", collar: "#2a8a6a",
+    bg: "#7ac0d8",
+    coat: "#e8a33a",
+    skin: "#f6c9a0",
+    collar: "#2a8a6a",
     draw({ box }) {
       box(3, 6, 18, 2, ink);
       box(4, 6, 16, 1, "#f3e3b0");
@@ -711,7 +953,10 @@ const AVATARS = {
   }),
   // Has opinions about the house red.
   "avatar-sommelier": person({
-    bg: "#6a1428", coat: "#1a1a24", skin: "#f0c8a8", collar: "#f2ece0",
+    bg: "#6a1428",
+    coat: "#1a1a24",
+    skin: "#f0c8a8",
+    collar: "#f2ece0",
     draw({ box }) {
       box(6, 4, 12, 4, "#1a1410");
       box(5, 6, 2, 4, "#1a1410");
@@ -727,7 +972,10 @@ const AVATARS = {
   }),
   // Sorts four hundred letters an hour, and your cards.
   "avatar-clerk": person({
-    bg: "#9fc3a0", coat: "#d8d0bb", skin: "#e9b98a", collar: "#2c4f9e",
+    bg: "#9fc3a0",
+    coat: "#d8d0bb",
+    skin: "#e9b98a",
+    collar: "#2c4f9e",
     draw({ box }) {
       box(6, 4, 12, 3, "#6a4a2a");
       box(4, 7, 16, 3, ink);
@@ -741,9 +989,19 @@ const AVATARS = {
   }),
   // Booked a berth. Has not slept in it.
   "avatar-insomniac": person({
-    bg: "#1d2142", coat: "#7a6a9a", skin: "#e8d0c0", eyes: false,
+    bg: "#1d2142",
+    coat: "#7a6a9a",
+    skin: "#e8d0c0",
+    eyes: false,
     draw({ box }) {
-      for (const [x, h] of [[6, 4], [8, 5], [10, 3], [12, 6], [14, 4], [16, 5]])
+      for (const [x, h] of [
+        [6, 4],
+        [8, 5],
+        [10, 3],
+        [12, 6],
+        [14, 4],
+        [16, 5],
+      ])
         box(x, 8 - h, 2, h + 1, "#5a3a2a");
       box(6, 5, 12, 3, "#5a3a2a");
       box(8, 11, 3, 1, ink);
@@ -761,7 +1019,10 @@ const AVATARS = {
   }),
   // Someone on this train is counting cards.
   "avatar-detective": person({
-    bg: "#5a4a3a", coat: "#8a6a44", skin: "#efc59a", collar: "#5a3a22",
+    bg: "#5a4a3a",
+    coat: "#8a6a44",
+    skin: "#efc59a",
+    collar: "#5a3a22",
     draw({ box, disc }) {
       box(5, 3, 14, 6, ink);
       box(6, 4, 12, 4, "#a08458");
@@ -776,7 +1037,9 @@ const AVATARS = {
   }),
   // Talks to the passengers no one else can see.
   "avatar-medium": person({
-    bg: "#2a1a3a", coat: "#7a3a8a", skin: "#d9a07a",
+    bg: "#2a1a3a",
+    coat: "#7a3a8a",
+    skin: "#d9a07a",
     draw({ box, disc }) {
       box(5, 4, 14, 5, "#4a2a6a");
       box(4, 7, 3, 6, "#4a2a6a");
@@ -794,7 +1057,10 @@ const AVATARS = {
   }),
   // Gold braid and a grey beard. Earned, never bought.
   "avatar-stationmaster": person({
-    bg: "#2a2440", coat: "#1a1d33", skin: "#e9b98a", collar: gold,
+    bg: "#2a2440",
+    coat: "#1a1d33",
+    skin: "#e9b98a",
+    collar: gold,
     draw({ box }) {
       box(5, 3, 14, 5, ink);
       box(6, 4, 12, 3, "#1a1d33");

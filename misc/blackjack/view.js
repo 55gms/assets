@@ -59,7 +59,10 @@ export function summary(state, round = state.round) {
     one?.outcome === "win" &&
     stop.rules.trips &&
     one.cards.length === 3 &&
-    one.cards.map(value).sort((a, b) => a - b).join() === "6,7,8";
+    one.cards
+      .map(value)
+      .sort((a, b) => a - b)
+      .join() === "6,7,8";
   return {
     net,
     hands,
@@ -132,7 +135,8 @@ export function createView({ main, back, gate, calm }) {
       for (let i = 0; i < 2; i++) {
         r.players.forEach((p, pi) => {
           const cards = target(pi, 0);
-          if (i < cards.length) steps.push({ key: key(pi, 0), i, card: cards[i] });
+          if (i < cards.length)
+            steps.push({ key: key(pi, 0), i, card: cards[i] });
         });
         if (i < r.dealer.length) steps.push({ key: "d", i, card: r.dealer[i] });
       }
@@ -181,13 +185,18 @@ export function createView({ main, back, gate, calm }) {
       }
       paint(m, partial(), step, false);
       sound.deal();
-      await wait(step.flip ? 560 : step.key === "d" && r.phase !== "play" ? 450 : 350, quick);
+      await wait(
+        step.flip ? 560 : step.key === "d" && r.phase !== "play" ? 450 : 350,
+        quick,
+      );
       if (g !== gen) return;
     }
     known = {
       dealer: [...r.dealer],
       hands: new Map(
-        r.players.flatMap((p, pi) => p.hands.map((h, hi) => [key(pi, hi), [...h.cards]])),
+        r.players.flatMap((p, pi) =>
+          p.hands.map((h, hi) => [key(pi, hi), [...h.cards]]),
+        ),
       ),
     };
     shown = r;
@@ -202,9 +211,14 @@ export function createView({ main, back, gate, calm }) {
     el.append(text);
     cards.forEach((c, i) => {
       const face = playingCard(c ?? null, back());
-      const step = Math.min(small ? 52 : 78, spread / Math.max(1, cards.length - 1));
-      face.style.left = "calc(50% + " + (i - (cards.length - 1) / 2) * step + "%)";
-      if (fresh && fresh.i === i) face.classList.add(fresh.flip ? "flip" : "slide");
+      const step = Math.min(
+        small ? 52 : 78,
+        spread / Math.max(1, cards.length - 1),
+      );
+      face.style.left =
+        "calc(50% + " + (i - (cards.length - 1) / 2) * step + "%)";
+      if (fresh && fresh.i === i)
+        face.classList.add(fresh.flip ? "flip" : "slide");
       el.append(face);
     });
     return el;
@@ -220,7 +234,10 @@ export function createView({ main, back, gate, calm }) {
   function order(m) {
     const n = m.seats?.length || 1;
     if (m.mode === "solo" || n === 1) return [m.you ?? 0];
-    return Array.from({ length: n }, (_, k) => (m.you + k - Math.floor(n / 2) + n * 2) % n);
+    return Array.from(
+      { length: n },
+      (_, k) => (m.you + k - Math.floor(n / 2) + n * 2) % n,
+    );
   }
 
   function paint(m, r, fresh, final) {
@@ -232,12 +249,17 @@ export function createView({ main, back, gate, calm }) {
     const myPlayer = r ? mine(m, r) : null;
     $("#bank").textContent = fmt(me.stack ?? 0);
     $("#bet").textContent = fmt(
-      myPlayer && r === m.round ? myPlayer.hands.reduce((s, h) => s + h.bet, 0) : me.bet || 0,
+      myPlayer && r === m.round
+        ? myPlayer.hands.reduce((s, h) => s + h.bet, 0)
+        : me.bet || 0,
     );
     const stop = stopById(m.stop);
     $("#where").textContent =
       m.mode === "race"
-        ? "Express · hand " + Math.max(1, m.race?.hand || 1) + " of " + (m.race?.of || 10)
+        ? "Express · hand " +
+          Math.max(1, m.race?.hand || 1) +
+          " of " +
+          (m.race?.of || 10)
         : stop.name + (m.code ? " · code " + m.code : "");
 
     const dealer = r?.dealer || [];
@@ -251,7 +273,9 @@ export function createView({ main, back, gate, calm }) {
     );
 
     const turnSeat =
-      r && r.phase === "play" && r.turn ? seatOf(m, r.players[r.turn.p]?.id) : -1;
+      r && r.phase === "play" && r.turn
+        ? seatOf(m, r.players[r.turn.p]?.id)
+        : -1;
     const standings = m.mode === "race" ? raceRanks(m) : null;
     bench.replaceChildren(
       ...order(m).map((si) => {
@@ -274,7 +298,10 @@ export function createView({ main, back, gate, calm }) {
         const small = si !== m.you;
         player?.hands.forEach((h, hi) => {
           const many = player.hands.length > 1;
-          let text = (many ? "Hand " + (hi + 1) : small ? "" : "You") + "  " + label(h.cards);
+          let text =
+            (many ? "Hand " + (hi + 1) : small ? "" : "You") +
+            "  " +
+            label(h.cards);
           if (final && h.outcome) {
             text = OUTCOMES[h.outcome] || h.outcome;
             if (h.net) text += " " + (h.net > 0 ? "+" : "") + fmt(h.net);
@@ -306,9 +333,15 @@ export function createView({ main, back, gate, calm }) {
 
   function raceRanks(m) {
     const stacks = (m.seats || []).map((s, i) =>
-      s ? (Array.isArray(m.race?.stacks) ? m.race.stacks[i] ?? s.stack : s.stack) : -1,
+      s
+        ? Array.isArray(m.race?.stacks)
+          ? (m.race.stacks[i] ?? s.stack)
+          : s.stack
+        : -1,
     );
-    return stacks.map((v) => (v < 0 ? 0 : 1 + stacks.filter((o) => o > v).length));
+    return stacks.map((v) =>
+      v < 0 ? 0 : 1 + stacks.filter((o) => o > v).length,
+    );
   }
 
   function plate(seat, si, m, standings) {
@@ -355,8 +388,10 @@ export function createView({ main, back, gate, calm }) {
     else if (s.dealerBust && s.net > 0 && one) title = "Dealer busts";
     else if (one) title = OUTCOMES[one.outcome] || "Done";
     else title = s.net === 0 ? "Break even" : "Net";
-    const text = title + (s.net ? "  " + (s.net > 0 ? "+" : "") + fmt(s.net) : "");
-    if (result.textContent === text && result.classList.contains("stamp")) return;
+    const text =
+      title + (s.net ? "  " + (s.net > 0 ? "+" : "") + fmt(s.net) : "");
+    if (result.textContent === text && result.classList.contains("stamp"))
+      return;
     result.textContent = text;
     result.className = "stamp";
     sound.chime(s.net);
@@ -393,7 +428,10 @@ export function createView({ main, back, gate, calm }) {
     bubbles.set(si, { text, until: Date.now() + 2600, fresh: true });
     showBubble(si, bubbles.get(si));
     setTimeout(() => {
-      if (bubbles.get(si)?.text === text && bubbles.get(si).until <= Date.now() + 50) {
+      if (
+        bubbles.get(si)?.text === text &&
+        bubbles.get(si).until <= Date.now() + 50
+      ) {
         bubbles.delete(si);
         bench.querySelector('[data-seat="' + si + '"] .bubble')?.remove();
       }
@@ -421,7 +459,10 @@ export function createView({ main, back, gate, calm }) {
       const n = (m.seats || []).filter(Boolean).length;
       clock.textContent =
         m.mode === "race"
-          ? "Waiting for racers · " + n + " of 4" + (left ? " · starts in " + Math.ceil(left / 1000) : "")
+          ? "Waiting for racers · " +
+            n +
+            " of 4" +
+            (left ? " · starts in " + Math.ceil(left / 1000) : "")
           : "Waiting for players";
     } else if (m.phase === "betting" && left)
       clock.textContent = "Bets close in " + Math.ceil(left / 1000);
@@ -429,7 +470,9 @@ export function createView({ main, back, gate, calm }) {
       clock.textContent = "Place your bet";
     else clock.textContent = "";
     const turn = bench.querySelector(".turn .bar");
-    bench.querySelectorAll(".bar").forEach((b) => b !== turn && (b.style.width = "0"));
+    bench
+      .querySelectorAll(".bar")
+      .forEach((b) => b !== turn && (b.style.width = "0"));
     if (turn && m.phase === "play" && left) {
       turn.style.width = Math.min(100, (left / 20000) * 100) + "%";
       if (bench.querySelector(".turn.me") && left < 5000) {

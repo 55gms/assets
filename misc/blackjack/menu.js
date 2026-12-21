@@ -62,7 +62,8 @@ export function createMenu({ board, toast, signIn }) {
     input.maxLength = 12;
     input.placeholder = "Passenger";
     input.value = account.guestName();
-    input.oninput = () => account.guestName(input.value.replace(/[^\p{L}\p{N} _.'-]/gu, ""));
+    input.oninput = () =>
+      account.guestName(input.value.replace(/[^\p{L}\p{N} _.'-]/gu, ""));
     label.append(input);
     return label;
   }
@@ -74,7 +75,8 @@ export function createMenu({ board, toast, signIn }) {
     input.autocomplete = "off";
     input.spellcheck = false;
     input.setAttribute("aria-label", "Table code");
-    input.oninput = () => (input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    input.oninput = () =>
+      (input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
     const join = el("button", "", "Join");
     join.type = "submit";
     form.onsubmit = (e) => {
@@ -121,14 +123,21 @@ export function createMenu({ board, toast, signIn }) {
           : ". Every stop is open."),
     );
   }
-  const unlockText = (stop) => "Opens when your bank reaches " + fmt(stop.unlock);
+  const unlockText = (stop) =>
+    "Opens when your bank reaches " + fmt(stop.unlock);
 
   function soloLine() {
     open(
       "Ride solo",
       peakNote(),
       line(
-        (stop) => [button("Board", () => (close(), board({ kind: "solo", stop: stop.id })), "red")],
+        (stop) => [
+          button(
+            "Board",
+            () => (close(), board({ kind: "solo", stop: stop.id })),
+            "red",
+          ),
+        ],
         (stop) => (account.stopOpen(stop.id) ? "" : unlockText(stop)),
       ),
     );
@@ -158,8 +167,21 @@ export function createMenu({ board, toast, signIn }) {
       guest ? signInNote("Guests can sit on the platform only.") : el("span"),
       line(
         (stop) => [
-          button("Find a seat", () => (close(), board({ kind: "quick", stop: stop.id, name: account.guestName() })), "red"),
-          button("Host", () => (close(), board({ kind: "host", stop: stop.id, name: account.guestName() }))),
+          button(
+            "Find a seat",
+            () => (
+              close(),
+              board({ kind: "quick", stop: stop.id, name: account.guestName() })
+            ),
+            "red",
+          ),
+          button(
+            "Host",
+            () => (
+              close(),
+              board({ kind: "host", stop: stop.id, name: account.guestName() })
+            ),
+          ),
         ],
         (stop) =>
           guest && stop.id !== "platform"
@@ -174,19 +196,51 @@ export function createMenu({ board, toast, signIn }) {
   function race() {
     const how = el("div", "rules");
     how.append(
-      el("p", "", "Two to four riders. Everyone starts with 1,000 race chips; your own chips stay in your pocket."),
-      el("p", "", "Ten hands at platform rules, bets 10 to 500. Miss a bet and you bet the minimum."),
-      el("p", "", "The biggest stack after hand ten wins. With two or more signed-in riders, the winner takes 250 real chips."),
+      el(
+        "p",
+        "",
+        "Two to four riders. Everyone starts with 1,000 race chips; your own chips stay in your pocket.",
+      ),
+      el(
+        "p",
+        "",
+        "Ten hands at platform rules, bets 10 to 500. Miss a bet and you bet the minimum.",
+      ),
+      el(
+        "p",
+        "",
+        "The biggest stack after hand ten wins. With two or more signed-in riders, the winner takes 250 real chips.",
+      ),
     );
     const buttons = el("div", "row-tools");
     buttons.append(
-      button("Quick race", () => (close(), board({ kind: "race", name: account.guestName() })), "red"),
-      button("Host a race", () => (close(), board({ kind: "host", stop: "platform", race: true, name: account.guestName() }))),
+      button(
+        "Quick race",
+        () => (close(), board({ kind: "race", name: account.guestName() })),
+        "red",
+      ),
+      button(
+        "Host a race",
+        () => (
+          close(),
+          board({
+            kind: "host",
+            stop: "platform",
+            race: true,
+            name: account.guestName(),
+          })
+        ),
+      ),
     );
     const join = el("div", "row-tools");
     join.append(
       nameField(),
-      codeField((code) => (close(), board({ kind: "join", code, name: account.guestName() }))),
+      codeField(
+        (code) => (
+          close(),
+          board({ kind: "join", code, name: account.guestName() })
+        ),
+      ),
     );
     open("Express race", how, buttons, join);
   }
@@ -245,7 +299,9 @@ export function createMenu({ board, toast, signIn }) {
     const parts = [tabs, wallet];
     if (account.mode !== "account")
       parts.push(signInNote("Guests' purchases stay in this browser."));
-    parts.push(items.length ? grid : el("p", "note", "Nothing on this shelf yet."));
+    parts.push(
+      items.length ? grid : el("p", "note", "Nothing on this shelf yet."),
+    );
     open("Kiosk", ...parts);
     body.querySelector('[aria-selected="true"]')?.focus();
   }
@@ -300,7 +356,9 @@ export function createMenu({ board, toast, signIn }) {
     const status = el("p", "note", "Fetching the timetable");
     open(
       "Top riders",
-      account.mode !== "account" ? signInNote("Sign in to get on the board.") : el("span"),
+      account.mode !== "account"
+        ? signInNote("Sign in to get on the board.")
+        : el("span"),
       status,
     );
     let top;
@@ -323,7 +381,10 @@ export function createMenu({ board, toast, signIn }) {
       const pic = preview("avatar", r.avatar || "avatar-commuter");
       li.append(pic);
       const who = el("div", "who");
-      who.append(el("b", "", "@" + r.handle), el("small", "", account.titleName(r.title) || ""));
+      who.append(
+        el("b", "", "@" + r.handle),
+        el("small", "", account.titleName(r.title) || ""),
+      );
       li.append(who);
       li.append(
         el("span", "peak", fmt(r.peak)),

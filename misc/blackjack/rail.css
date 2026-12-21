@@ -12,8 +12,11 @@
 :root {
   --ink: #090e2a;
   --paper: #fff8da;
+  --ticket: #f6e7c1;
+  --ticket-ink: #2a1a22;
   --gold: #ffda70;
   --rim: #78a9db;
+  --night: #15274c;
   --px: clamp(2px, 0.34vmin, 5px);
   --card: min(15dvh, 12vw);
   --type: clamp(18px, min(3vw, 4.5dvh), 42px);
@@ -85,6 +88,36 @@ button:active:enabled {
   transform: translateY(var(--px));
   box-shadow: inset 0 var(--px) var(--bottom);
 }
+button.link {
+  --face: transparent;
+  --top: transparent;
+  --bottom: transparent;
+  outline: 0;
+  box-shadow: none;
+  min-height: 0;
+  padding: 0.1em 0;
+  color: var(--gold);
+  text-transform: none;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  text-shadow: 0 2px var(--ink);
+}
+input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  outline: var(--px) solid var(--ink);
+  box-shadow: inset 0 var(--px) #c9bfa0;
+  padding: 0.15em 0.35em;
+  min-height: 40px;
+  width: 7.5em;
+}
+input:focus-visible {
+  outline-color: var(--gold);
+}
+
+/* The station */
 #station,
 main {
   position: absolute;
@@ -133,29 +166,64 @@ main {
 #host {
   position: absolute;
   bottom: 12%;
-  left: 68%;
+  left: 72%;
   transform: translateX(-50%);
-  width: min(37vw, 56dvh);
+  width: min(32vw, 50dvh);
+}
+#hello {
+  position: absolute;
+  margin: 0;
+  bottom: calc(12% + min(32vw, 50dvh) + 1.2em);
+  left: 72%;
+  transform: translateX(-50%);
+  width: min(36vw, 30em);
+  font-size: min(2.3vw, 4dvh);
+  text-align: center;
+  padding: 0.35em 0.5em;
+}
+#hello:empty {
+  display: none;
+}
+#hello:after,
+#quip:before {
+  content: "";
+  position: absolute;
+  left: 46%;
+  border: calc(2 * var(--px)) solid transparent;
+}
+#hello:after {
+  top: 100%;
+  border-top-color: var(--rim);
 }
 nav {
   position: absolute;
-  inset: 0 auto 0 3%;
-  width: 48%;
+  inset: 0 auto 0 2%;
+  width: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3dvh;
+  gap: 2.2dvh;
 }
 h1 {
-  margin: 0 0 2dvh;
-  width: 100%;
+  margin: 0 0 1dvh;
+  width: 86%;
   font-size: inherit;
 }
-nav button {
-  width: 56%;
-  font-size: min(3.4vw, 6.2dvh);
-  padding: 0.37em 0;
+nav > button {
+  width: 66%;
+  font-size: min(3.4vw, 6dvh);
+  padding: 0.34em 0;
+}
+.pair {
+  display: flex;
+  gap: calc(4 * var(--px));
+  width: 78%;
+}
+.pair button {
+  flex: 1;
+  font-size: min(2.4vw, 4.4dvh);
+  padding: 0.38em 0.2em;
 }
 #board:before,
 #board:after {
@@ -172,12 +240,59 @@ nav button {
   left: auto;
   right: 10%;
 }
+#who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3em 0.6em;
+  font-size: min(2.2vw, 3.9dvh);
+  text-shadow: 0 2px var(--ink);
+  max-width: 92%;
+}
+#who:empty {
+  display: none;
+}
+#who .avatar {
+  width: 2.3em;
+  outline: var(--px) solid var(--ink);
+}
+#who .id {
+  display: grid;
+  line-height: 0.95;
+}
+#who small {
+  font-size: 0.8em;
+  color: var(--rim);
+}
+#who span {
+  color: var(--gold);
+}
+#who .daily {
+  font-size: 0.85em;
+  min-height: 32px;
+  --face: #b9782a;
+  --top: #f3c062;
+  --bottom: #6e4114;
+  animation: nudge 2.4s steps(2) infinite;
+}
+@keyframes nudge {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+  90% {
+    transform: rotate(-3deg);
+  }
+}
 #tools {
   position: absolute;
   top: 3%;
   right: 2%;
   display: flex;
   gap: calc(4 * var(--px));
+  z-index: 3;
 }
 #tools button {
   height: clamp(40px, 7dvh, 64px);
@@ -196,11 +311,413 @@ nav button {
 [aria-pressed="false"] #waves {
   display: none;
 }
+
+/* Panels over the station: the line, lobbies, the kiosk, the stamp book */
+#panel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #050922d9;
+  display: grid;
+  place-items: center;
+}
+.sheet {
+  width: min(96vw, 1180px);
+  height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  background: #101a3a;
+  border: var(--px) solid var(--rim);
+  outline: var(--px) solid var(--ink);
+  box-shadow: 0 calc(2 * var(--px)) var(--ink);
+}
+.sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.35em 0.5em;
+  padding-right: calc(2.2 * clamp(40px, 7dvh, 64px) + 1em);
+  background: #1b2d5c;
+  border-bottom: var(--px) solid var(--ink);
+}
+.sheet h2 {
+  margin: 0;
+  font-weight: 400;
+  color: var(--gold);
+  text-transform: uppercase;
+  font-size: 1.15em;
+  text-shadow: 0 2px var(--ink);
+}
+.sheet > header button {
+  font-size: 0.8em;
+}
+#panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0.6em 0.8em 1em;
+  font-size: min(2.5vw, 4.2dvh, 30px);
+  overscroll-behavior: contain;
+}
+#panel-body > * + * {
+  margin-top: 0.6em;
+}
+.note {
+  margin: 0;
+  color: #c8d6f0;
+  line-height: 1.05;
+}
+.rules p {
+  margin: 0 0 0.4em;
+  line-height: 1.05;
+}
+.row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1em;
+}
+.row-tools button {
+  font-size: 0.9em;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  color: #c8d6f0;
+}
+.code {
+  display: flex;
+  gap: calc(3 * var(--px));
+}
+.code input {
+  width: 5.2em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* The line map: one ticket per stop along a track */
+.line {
+  list-style: none;
+  padding: 0;
+  margin: 0.6em 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7em;
+  position: relative;
+}
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 0.2em 0.5em;
+  padding: 0.45em 0.55em 0.5em;
+  background: var(--ticket);
+  color: var(--ticket-ink);
+  border-top: calc(2 * var(--px)) solid #c8364d;
+  outline: var(--px) solid var(--ink);
+  box-shadow: 0 calc(2 * var(--px)) var(--ink);
+  /* Punched notches down both sides. */
+  mask: radial-gradient(circle at 0 50%, #0000 0.32em, #000 0.34em) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, #0000 0.32em, #000 0.34em) right / 51% 100% no-repeat;
+}
+.stop .face {
+  width: 3.2em;
+  align-self: start;
+}
+.stop h3 {
+  margin: 0;
+  font-weight: 400;
+  font-size: 1.1em;
+  text-transform: uppercase;
+  line-height: 0.95;
+}
+.stop p {
+  margin: 0.15em 0 0;
+  line-height: 1;
+}
+.stop .limits {
+  color: #8a2440;
+}
+.stop .twist {
+  font-size: 0.85em;
+  color: #4a3a40;
+}
+.stop .go {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+.stop .go button {
+  font-size: 0.85em;
+  flex: 1;
+}
+.stop.locked {
+  background: #b9ad94;
+  color: #4a4048;
+}
+.stop.locked .face {
+  filter: grayscale(1) brightness(0.7);
+}
+.lock {
+  margin: 0;
+  font-size: 0.85em;
+  color: #6a2030;
+  border: var(--px) dashed #8a2440;
+  padding: 0.15em 0.4em;
+  transform: rotate(-1.5deg);
+  width: max-content;
+  max-width: 100%;
+}
+.stop .lock {
+  background: #d8cdb4;
+}
+
+/* The kiosk */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--px));
+}
+.tabs button {
+  font-size: 0.8em;
+  --face: #1b2d5c;
+}
+.tabs [aria-selected="true"] {
+  --face: #d43653;
+  --top: #ff8971;
+  --bottom: #791e45;
+}
+.shelf,
+.book {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(7.2em, 40vw), 1fr));
+  gap: 0.6em;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.5em 0.4em;
+  background: #1b2d5c;
+  outline: var(--px) solid var(--ink);
+  text-align: center;
+  line-height: 1;
+}
+.item.using {
+  background: #23406e;
+  box-shadow: inset 0 0 0 var(--px) var(--gold);
+}
+.item .pic {
+  height: 3.6em;
+  width: auto;
+  max-width: 100%;
+  flex: none;
+}
+.item canvas.pic[width="44"],
+.item canvas.pic[width="40"] {
+  height: 2.4em;
+  margin: 0.6em 0;
+}
+.item small {
+  font-size: 0.75em;
+  color: #b0c0e0;
+}
+.item button,
+.item .lock {
+  margin-top: auto;
+  font-size: 0.75em;
+  width: 100%;
+}
+.item .lock {
+  color: #ffb0bd;
+  border-color: #ff6f86;
+  transform: none;
+}
+.item .using {
+  --face: #2e5b3a;
+  --top: #5aa070;
+  --bottom: #173022;
+  cursor: default;
+}
+.title-plate {
+  display: grid;
+  place-items: center;
+  height: 3.6em;
+  padding: 0 0.4em;
+  color: var(--gold);
+  background: #0c1430;
+  border-block: var(--px) solid var(--gold);
+  font-size: 0.9em;
+  text-transform: uppercase;
+}
+
+/* The stamp book */
+.stamp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  padding: 0.5em 0.6em;
+  background: var(--ticket);
+  color: #6e6470;
+  outline: var(--px) solid var(--ink);
+  line-height: 1;
+}
+.stamp-card b {
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.stamp-card small {
+  font-size: 0.8em;
+}
+.stamp-card .prize {
+  margin-top: auto;
+  font-size: 0.8em;
+  color: #8a7a60;
+}
+.stamp-card.got {
+  color: var(--ticket-ink);
+}
+.stamp-card.got .prize {
+  color: #2e5b3a;
+}
+.inked {
+  position: absolute;
+  right: 0.3em;
+  top: 0.4em;
+  padding: 0.05em 0.3em;
+  font-style: normal;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  color: #c8364d;
+  border: var(--px) solid #c8364d;
+  transform: rotate(-9deg);
+  opacity: 0.85;
+}
+
+/* The timetable of top riders */
+.ranks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+.ranks li {
+  display: grid;
+  grid-template-columns: 1.6em 1.8em 1fr auto auto;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.2em 0.4em;
+  background: #1b2d5c;
+}
+.ranks li:nth-child(-n + 3) .place {
+  color: var(--gold);
+}
+.ranks li.me {
+  box-shadow: inset 0 0 0 var(--px) var(--gold);
+}
+.ranks canvas {
+  outline: var(--px) solid var(--ink);
+}
+.ranks .who {
+  display: grid;
+  line-height: 0.95;
+  min-width: 0;
+}
+.ranks .who b {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ranks small {
+  color: #b0c0e0;
+  font-size: 0.75em;
+}
+.ranks .peak {
+  color: var(--gold);
+}
+
+/* Slips that drop in from the top */
+#toasts {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: grid;
+  gap: 0.4em;
+  width: min(92vw, 26em);
+  pointer-events: none;
+  font-size: min(2.4vw, 4dvh, 28px);
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 0.6em;
+  background: var(--ticket);
+  color: var(--ticket-ink);
+  border-top: calc(2 * var(--px)) solid #c8364d;
+  outline: var(--px) solid var(--ink);
+  box-shadow: 0 calc(2 * var(--px)) var(--ink);
+  line-height: 1;
+  animation: drop 0.3s steps(5);
+}
+.toast canvas {
+  width: 2.8em;
+  flex: none;
+}
+.toast div {
+  display: grid;
+  gap: 0.1em;
+}
+.toast b {
+  font-weight: 400;
+  text-transform: uppercase;
+  color: #8a2440;
+}
+.toast.gone {
+  opacity: 0;
+  transform: translateY(-40%);
+  transition:
+    opacity 0.3s steps(3),
+    transform 0.3s steps(3);
+}
+@keyframes drop {
+  from {
+    transform: translateY(-120%);
+  }
+}
+
+/* The table */
 main {
   background-image: url(felt.webp);
   text-transform: uppercase;
+  isolation: isolate;
 }
-header {
+#felt {
+  position: absolute;
+  inset: 5% 3% 6% 3%;
+  background: var(--tint, transparent);
+  mix-blend-mode: color;
+  opacity: 0.9;
+  pointer-events: none;
+  display: none;
+  /* Keep the lamp and the chip stacks in the corners as painted. */
+  clip-path: polygon(0 0, 86% 0, 86% 22%, 100% 22%, 100% 100%, 12% 100%, 12% 76%, 0 76%);
+}
+main.tinted #felt {
+  display: block;
+}
+main > header {
   position: absolute;
   top: 5%;
   left: 5%;
@@ -209,9 +726,13 @@ header {
   font-size: min(3.7dvh, 2.7vw);
   text-shadow: 0 2px var(--ink);
 }
-header b {
+main > header b {
   color: var(--gold);
   font-weight: 400;
+}
+#where {
+  color: var(--rim);
+  font-size: 0.8em;
 }
 aside {
   position: absolute;
@@ -225,8 +746,9 @@ aside {
   margin: auto;
 }
 #quip,
+#hello,
 dialog {
-  background: #15274c;
+  background: var(--night);
   color: var(--paper);
   border: var(--px) solid var(--rim);
   outline: var(--px) solid var(--ink);
@@ -234,21 +756,28 @@ dialog {
 }
 #quip {
   font-size: min(2.2vw, 3.8dvh);
-  padding: 0.4em 0.2em;
+  padding: 0.4em 0.3em;
   position: relative;
   text-transform: none;
+  line-height: 1;
+}
+#quip:empty {
+  visibility: hidden;
 }
 #quip:before {
-  content: "";
-  position: absolute;
-  left: 46%;
   top: calc(-4 * var(--px));
-  border: calc(2 * var(--px)) solid transparent;
   border-bottom-color: var(--rim);
+}
+/* The ghost car's host speaks in a colder box. */
+[data-host="ghost"] + #quip {
+  background: #0f1d24;
+  border-color: #6fa8b0;
+  color: #cfe9ee;
 }
 #house,
 #hands,
 #result,
+#clock,
 footer {
   position: absolute;
   display: flex;
@@ -261,6 +790,17 @@ footer {
 }
 #hands {
   top: 68%;
+  align-items: flex-start;
+}
+.seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.seat .hands {
+  display: flex;
+  justify-content: center;
   gap: min(29vw, 36dvh);
 }
 .row {
@@ -328,6 +868,7 @@ footer {
   font-size: min(4.4dvh, 3vw);
   color: var(--gold);
   text-shadow: 0 2px var(--ink);
+  pointer-events: none;
 }
 #result.stamp {
   width: max-content;
@@ -340,11 +881,19 @@ footer {
   border-block: var(--px) solid var(--gold);
   box-shadow: 0 var(--px) var(--ink);
   animation: stamp 0.21s steps(4);
+  z-index: 1;
 }
 @keyframes stamp {
   from {
     transform: translate(-50%, -50%) scale(1.35);
   }
+}
+#clock {
+  top: 51%;
+  font-size: min(3.4dvh, 2.4vw);
+  color: var(--rim);
+  text-shadow: 0 2px var(--ink);
+  pointer-events: none;
 }
 footer {
   height: 16%;
@@ -354,32 +903,178 @@ footer {
 footer button {
   min-width: 4em;
 }
+footer .wait {
+  margin: 0;
+  color: #c8d6f0;
+  text-shadow: 0 2px var(--ink);
+  font-size: 0.85em;
+}
 button.chip {
   min-width: 0;
   width: min(10dvh, 10vw);
   min-height: 0;
   aspect-ratio: 1;
   padding: 0;
-  border: var(--px) dashed var(--paper);
-  border-radius: 50%;
+  border: var(--px) dashed var(--edge, var(--paper));
+  border-radius: var(--radius, 50%);
   outline: var(--px) solid var(--ink);
   font-size: 0.83em;
+  text-shadow: none;
 }
-.chip:nth-child(3) {
-  --face: #c73457;
-  --top: #ff876c;
-  --bottom: #801f3d;
+
+/* Shared tables: a bench of seats with nameplates */
+main.shared aside {
+  top: 13%;
+  width: 17%;
 }
-.chip:nth-child(4) {
-  --face: #137868;
-  --top: #31bea5;
-  --bottom: #11424a;
+main.shared #porter {
+  width: min(13vw, 20dvh);
 }
-.chip:nth-child(5) {
-  --face: #272041;
-  --top: #575487;
-  --bottom: #100c28;
+main.shared #quip {
+  font-size: min(1.9vw, 3.3dvh);
 }
+main.shared #house {
+  top: 15%;
+}
+main.shared #result {
+  top: 39%;
+}
+main.shared #clock {
+  top: 44%;
+}
+main.shared {
+  --card: min(11dvh, 8vw);
+}
+main.shared #hands {
+  top: 51%;
+  justify-content: space-evenly;
+  padding: 0 1%;
+}
+main.shared .seat {
+  width: 19%;
+}
+main.shared .seat:not(.me) {
+  --card: min(7dvh, 5vw);
+}
+main.shared .seat:not(.me) .row span {
+  font-size: min(2.8dvh, 1.9vw);
+}
+main.shared .seat .hands {
+  gap: min(9vw, 12dvh);
+  min-height: calc(var(--card) * 50 / 36);
+}
+.plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: 0.5em;
+  padding: 0.2em 0.35em 0.3em;
+  max-width: 100%;
+  background: #0c1430d9;
+  outline: var(--px) solid var(--ink);
+  font-size: min(2.6dvh, 1.75vw);
+  text-transform: none;
+  line-height: 0.95;
+  overflow: hidden;
+}
+.plate .avatar {
+  width: 2.2em;
+  flex: none;
+}
+.plate div {
+  display: grid;
+  min-width: 0;
+}
+.plate b {
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plate small {
+  color: var(--rim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plate span {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.plate .bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: var(--px);
+  width: 0;
+  background: var(--gold);
+  transition: width 0.25s linear;
+}
+.seat.me .plate {
+  outline-color: var(--rim);
+}
+.seat.turn .plate {
+  outline-color: var(--gold);
+  background: #2a2410e6;
+}
+.seat.out {
+  opacity: 0.6;
+}
+.seat.empty .plate {
+  color: #6a7aa0;
+  min-height: 2.6em;
+  justify-content: center;
+}
+.bubble {
+  position: absolute;
+  bottom: calc(100% + 1.6em);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 0.15em 0.45em;
+  white-space: nowrap;
+  font-size: min(2.8dvh, 1.9vw);
+  text-transform: none;
+  color: var(--ticket-ink);
+  background: var(--paper);
+  outline: var(--px) solid var(--ink);
+  quotes: none;
+}
+.bubble:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 45%;
+  border: calc(2 * var(--px)) solid transparent;
+  border-top-color: var(--paper);
+}
+.bubble.pop {
+  animation: pop 0.2s steps(3);
+}
+@keyframes pop {
+  from {
+    transform: translateX(-50%) scale(0.4);
+  }
+}
+#emotes {
+  position: absolute;
+  top: 14%;
+  right: 1.5%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--px));
+  z-index: 1;
+}
+#emotes button {
+  font-size: min(2.4dvh, 1.6vw);
+  min-height: 28px;
+  padding: 0.25em 0.5em;
+  text-transform: none;
+  --face: #1b2d5c;
+}
+
+/* Dialogs: pause, rules, arrival tickets, notices */
 dialog {
   padding: 1em;
   width: min(92vw, 480px);
@@ -409,46 +1104,123 @@ dialog button {
   width: 100%;
   margin-top: 16px;
 }
+#notice p {
+  line-height: 1.05;
+}
+dialog.ticket {
+  background: var(--ticket);
+  color: var(--ticket-ink);
+  border: 0;
+  border-top: calc(3 * var(--px)) solid #c8364d;
+  width: min(92vw, 420px);
+  font-size: 24px;
+}
+.ticket h2 {
+  color: #8a2440;
+  font-size: 1.5em;
+}
+.ticket p {
+  margin: 0.25em 0;
+  line-height: 1.02;
+}
+.ticket .kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.75em;
+  color: #6e6470;
+}
+#arrive-face {
+  width: 7em;
+  margin: 0.2em auto;
+}
+#arrive-twist {
+  border-top: var(--px) dashed #b8a27a;
+  border-bottom: var(--px) dashed #b8a27a;
+  padding: 0.3em 0;
+  margin-top: 0.5em;
+}
+#arrive-kind {
+  color: #6e6470;
+  font-size: 0.85em;
+}
+
+/* Narrow and tall: the station stacks, the table tightens */
 @media (max-aspect-ratio: 6/5) {
   :root {
     --card: min(18vw, 13dvh);
     --type: min(5.2vw, 4dvh);
   }
   #station {
-    background-size: auto 54%;
+    background-size: auto 44%;
     background-position: 75% top;
   }
   #lights {
-    height: 54%;
+    height: 44%;
   }
   #host {
-    left: 50%;
-    bottom: 52%;
-    width: min(65vw, 36dvh);
+    left: 72%;
+    bottom: 57%;
+    width: min(42vw, 26dvh);
+  }
+  #hello {
+    left: 30%;
+    bottom: auto;
+    top: 13%;
+    width: 50vw;
+    font-size: min(3.8vw, 2.6dvh);
+  }
+  #hello:after {
+    top: 40%;
+    left: 100%;
+    border-top-color: transparent;
+    border-left-color: var(--rim);
   }
   nav {
-    inset: 51% 0 0;
+    inset: 42% 0 0;
     width: 100%;
-    gap: 2.3dvh;
+    gap: 1.6dvh;
     background: #101837;
     border-top: var(--px) solid #5d3760;
+    justify-content: flex-start;
+    padding-top: 2dvh;
   }
   h1 {
-    width: min(90vw, 65dvh);
+    width: min(84vw, 54dvh);
     margin: 0;
   }
-  nav button {
-    font-size: min(7vw, 4.5dvh);
-    width: min(62vw, 40dvh);
+  #who {
+    font-size: min(4.2vw, 2.8dvh);
+  }
+  nav > button {
+    font-size: min(6.5vw, 4.2dvh);
+    width: min(76vw, 46dvh);
+  }
+  .pair {
+    width: min(88vw, 54dvh);
+  }
+  .pair button {
+    font-size: min(4.8vw, 3.2dvh);
+  }
+  #panel-body {
+    font-size: min(4.6vw, 3.2dvh);
+  }
+  .line {
+    grid-template-columns: 1fr;
   }
   main {
     background-size: auto 100%;
     background-position: center;
   }
-  header {
+  #felt {
+    inset: 4% 0 6% 0;
+    clip-path: none;
+  }
+  main > header {
     display: flex;
-    gap: 3vw;
+    flex-wrap: wrap;
+    gap: 0.1em 3vw;
     font-size: min(5vw, 4dvh);
+    max-width: 70%;
   }
   aside {
     top: 15%;
@@ -464,16 +1236,20 @@ dialog button {
   #house {
     left: 9%;
   }
-  #hands {
+  .seat .hands {
     gap: 32vw;
+  }
+  #hands {
     top: 66%;
   }
   .row span,
-  #result {
+  #result,
+  #clock {
     font-size: min(5.2vw, 3.5dvh);
   }
   footer {
     gap: 1.8vw;
+    flex-wrap: wrap;
   }
   footer button {
     min-width: 0;
@@ -483,9 +1259,71 @@ dialog button {
     width: min(11.5vw, 8dvh);
     font-size: min(4.2vw, 3.3dvh);
   }
+  main.shared {
+    --card: min(12vw, 9dvh);
+  }
+  main.shared aside {
+    top: 11%;
+    width: 22vw;
+  }
+  main.shared #porter {
+    width: 17vw;
+  }
+  main.shared #quip {
+    font-size: min(3.4vw, 2.4dvh);
+  }
+  main.shared #house {
+    top: 16%;
+    left: 12%;
+  }
+  main.shared #result {
+    top: 37%;
+  }
+  main.shared #clock {
+    top: 41%;
+  }
+  main.shared #hands {
+    top: 50%;
+    padding: 0;
+  }
+  main.shared .seat:not(.me) {
+    --card: min(8vw, 6dvh);
+  }
+  main.shared .seat .hands {
+    gap: 10vw;
+  }
+  .plate {
+    flex-direction: column;
+    font-size: min(2.9vw, 2dvh);
+    text-align: center;
+    padding: 0.2em;
+  }
+  .plate .avatar {
+    width: 1.8em;
+  }
+  main.shared .seat:not(.me) .row span,
+  .bubble {
+    font-size: min(3vw, 2dvh);
+  }
+  #emotes {
+    top: auto;
+    bottom: 18%;
+    right: 0;
+    left: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #emotes button {
+    font-size: min(3.4vw, 2.2dvh);
+    min-height: 26px;
+  }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   button {
+    min-height: 32px;
+  }
+  input {
     min-height: 32px;
   }
   footer button {
@@ -493,6 +1331,9 @@ dialog button {
   }
   #tools button {
     height: 34px;
+  }
+  #emotes button {
+    min-height: 22px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

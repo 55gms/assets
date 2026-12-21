@@ -88,13 +88,17 @@ const table = createTable({
   calm: still,
   onEnd(text) {
     station(true);
-    if (text) tell("Off the train", text);
+    if (text) tell("Left the table", text);
   },
   onNewStop(id) {
     const stop = stopById(id);
     const face = hostSprite(stop.host);
     face.frame(0, 1, true);
-    toast(pick(stop.host, "newStop"), face.canvas, "New stop: " + stop.name);
+    toast(
+      pick(stop.host, "newStop"),
+      face.canvas,
+      "New table unlocked: " + stop.name,
+    );
     sound.unlockStop();
   },
   onStamp(id) {
@@ -102,7 +106,7 @@ const table = createTable({
     toast(
       a?.reward ? "+" + fmt(a.reward) + " chips" : a?.text || "",
       null,
-      "Stamp: " + (a?.name || id),
+      "Achievement unlocked: " + (a?.name || id),
     );
     sound.stamp();
   },
@@ -138,10 +142,10 @@ function boardTrain(opts) {
   $("#arrive-twist").textContent = stop.twist;
   $("#arrive-kind").textContent =
     opts.kind === "solo"
-      ? "Private compartment"
+      ? "Solo game"
       : opts.kind === "host"
-        ? "Private table · you get a code to share"
-        : "Shared table";
+        ? "Private multiplayer table · you get a code to share"
+        : "Multiplayer table";
   arrive.showModal();
   $("#arrive-go").focus();
 }
@@ -188,7 +192,7 @@ function who() {
   if (p.daily?.ready) {
     const b = document.createElement("button");
     b.className = "daily";
-    b.textContent = "Daily ticket";
+    b.textContent = "Claim daily reward";
     b.onclick = async () => {
       b.disabled = true;
       try {
@@ -201,10 +205,10 @@ function who() {
             " chips" +
             (streak > 1 ? " · " + streak + " days in a row" : ""),
           null,
-          "Daily ticket punched",
+          "Daily reward claimed",
         );
       } catch {
-        toast("The ticket office is shut. Try again later.");
+        toast("Couldn't claim the daily reward. Try again later.");
       }
     };
     parts.push(b);
@@ -345,6 +349,6 @@ Promise.allSettled([
   station(true);
   who();
   felt();
-  board.textContent = "Ride solo";
+  board.textContent = "Play solo";
   for (const b of document.querySelectorAll("nav button")) b.disabled = false;
 });

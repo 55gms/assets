@@ -391,7 +391,7 @@ nav > button {
   gap: calc(3 * var(--px));
 }
 .code input {
-  width: 5.2em;
+  width: 7.5em;
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }

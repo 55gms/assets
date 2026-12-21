@@ -1407,3 +1407,100 @@ dialog.ticket {
     transition: none !important;
   }
 }
+
+/* The bet on the felt: chip stacks by colour, the amount under them */
+#betspot {
+  --cp: calc(var(--px) * 2.2);
+  position: absolute;
+  left: 29%;
+  bottom: 27%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+}
+#betspot .ring {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-5 * var(--cp));
+  width: calc(46 * var(--cp));
+  height: calc(16 * var(--cp));
+  transform: translateX(-50%);
+  border: var(--px) dashed #9fd4c4;
+  border-radius: 50%;
+  opacity: 0.45;
+  pointer-events: none;
+}
+#betspot.empty .ring {
+  opacity: 0.25;
+}
+#betspot .pile {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(2 * var(--cp));
+  min-height: calc(9 * var(--cp));
+  cursor: pointer;
+  filter: drop-shadow(0 var(--px) #040b21a6);
+}
+#betspot .pile.pay {
+  position: absolute;
+  right: calc(100% + 4 * var(--cp));
+  bottom: 0;
+  cursor: default;
+}
+#betspot .col {
+  position: relative;
+  width: calc(17 * var(--cp));
+}
+#betspot .col canvas,
+canvas.flying {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+canvas.flying {
+  z-index: 50;
+  pointer-events: none;
+}
+#betspot .amount {
+  position: absolute;
+  top: calc(100% + 3 * var(--cp));
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 0.3em;
+  font-weight: 400;
+  font-size: min(4.2dvh, 3vw);
+  color: var(--gold);
+  background: var(--night);
+  outline: var(--px) solid var(--ink);
+  border: var(--px) solid var(--rim);
+  white-space: nowrap;
+}
+#betspot .amount:empty {
+  display: none;
+}
+#betspot .amount.won {
+  color: #8dffb0;
+}
+#betspot .amount.lost {
+  color: #ff7d8f;
+}
+#betspot .pop {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  font-size: min(4dvh, 2.8vw);
+  color: var(--gold);
+  text-shadow: 0 2px var(--ink);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#betspot .pop.win {
+  color: #8dffb0;
+}
+#betspot .pop.minus {
+  color: #ff7d8f;
+}

@@ -1,34 +1,41 @@
-import { logo, conductor, playingCard as card } from "./pixels.js";
+// Last Stop Blackjack: the station, its boards, and the table. Accounts
+// and guests are sorted out in account.js, tables are run by play.js,
+// the boards are built by menu.js.
+import { logo, host as hostSprite, avatar, feltTint } from "./pixels.js";
+import { stopById } from "./table.js";
+import { say as pick } from "./lines.js";
 import * as sound from "./sound.js";
+import * as account from "./account.js";
+import { createMenu } from "./menu.js";
+import { createTable } from "./play.js";
+
 const $ = (s) => document.querySelector(s);
-const board = $("#board"),
-  main = $("main"),
-  ticket = $("#ticket"),
-  actions = $("#actions");
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-let bank = Number(localStorage.getItem("rail.bank")) || 500;
-if (bank < 1) bank = 500;
-let stake = Math.min(10, Math.floor(bank)),
-  running = false,
-  shoe = [],
-  hands = [],
-  house = [],
-  hidden = false,
-  active = -1;
+const fmt = (n) => Math.floor(n).toLocaleString("en-US");
+const main = $("main"),
+  ticket = $("#ticket"),
+  arrive = $("#arrive"),
+  notice = $("#notice"),
+  board = $("#board");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const still = () => calm.matches;
+const paused = () => ticket.open || arrive.open || notice.open || main.hidden;
+async function gate() {
+  while (paused()) await sleep(100);
+}
+
+const HOSTS = {
+  ollie: "Ollie, conductor",
+  marguerite: "Marguerite, chef",
+  pell: "Pell, postmaster",
+  dot: "Dot, night porter",
+  ghost: "The ghost conductor",
+  stationmaster: "The Stationmaster",
+};
+
 $("h1").append(logo());
-const host = conductor(true),
-  dealerSprite = conductor();
-$("#host").append(host.canvas);
-$("#porter").append(dealerSprite.canvas);
-let tick = 0,
-  expression = 0;
-setInterval(() => {
-  if (calm.matches || ticket.open || document.hidden) return;
-  tick++;
-  if (main.hidden) host.frame(tick, 0);
-  else dealerSprite.frame(tick, expression);
-}, 125);
+const greeter = hostSprite("ollie", true);
+$("#host").append(greeter.canvas);
 for (const [x, y] of [
   [39, 19],
   [52, 24],
@@ -45,301 +52,204 @@ for (const [x, y] of [
     "left:" + x + "%;top:" + y + "%;animation-delay:-" + x / 7 + "s";
   $("#lights").append(glint);
 }
-const value = (c) => Math.min(10, (c % 13) + 1);
-function score(cards) {
-  const low = cards.reduce((s, c) => s + value(c), 0);
-  const soft = low <= 11 && cards.some((c) => value(c) === 1);
-  return { total: low + (soft ? 10 : 0), soft, low };
-}
-const total = (cards) => score(cards).total;
-function shuffle() {
-  shoe = Array.from({ length: 312 }, (_, i) => i % 52);
-  for (let i = shoe.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
-  }
-}
-function money() {
-  $("#bank").textContent = bank;
-  $("#bet").textContent = hands.length
-    ? hands.reduce((n, h) => n + h.bet, 0)
-    : stake;
-}
-function say(line, mood = 0) {
-  $("#quip").textContent = line;
-  expression = mood;
-  dealerSprite.frame(calm.matches ? 0 : tick, mood);
-}
-function row(cards, label, selected = false, down = false) {
-  const el = document.createElement("section");
-  el.className = "row" + (selected ? " selected" : "");
-  const visible = down ? cards.slice(0, 1) : cards;
-  const { total, low, soft } = score(visible);
-  const text = document.createElement("span");
-  text.textContent =
-    label + "  " + (soft && total < 21 && !down ? low + " / " : "") + total;
-  el.append(text);
-  cards.forEach((c, i) => {
-    const face = card(down && i === 1 ? null : c);
-    const spread = Math.min(
-      78,
-      (hands.length > 1 && cards !== house ? 115 : 235) /
-        Math.max(1, cards.length - 1),
-    );
-    face.style.left =
-      "calc(50% + " + (i - (cards.length - 1) / 2) * spread + "%)";
 
-    el.append(face);
-  });
-  return el;
+// Little paper slips that drop in from the top and leave by themselves.
+function toast(text, face = null, heading = "") {
+  const slip = document.createElement("div");
+  slip.className = "toast";
+  if (face) slip.append(face);
+  const words = document.createElement("div");
+  if (heading) {
+    const b = document.createElement("b");
+    b.textContent = heading;
+    words.append(b);
+  }
+  const p = document.createElement("span");
+  p.textContent = text;
+  words.append(p);
+  slip.append(words);
+  $("#toasts").append(slip);
+  setTimeout(() => slip.classList.add("gone"), face ? 5200 : 3200);
+  setTimeout(() => slip.remove(), face ? 5600 : 3600);
 }
-function render() {
-  money();
-  $("#house").replaceChildren(
-    ...(house.length ? [row(house, "Dealer", false, hidden)] : []),
-  );
-  $("#hands").replaceChildren(
-    ...hands.map((h, i) =>
-      row(
-        h.cards,
-        h.outcome ?? (hands.length > 1 ? "Hand " + (i + 1) + " ·" : "You"),
-        active === i,
-      ),
-    ),
-  );
-}
-async function wait(ms) {
-  await sleep(calm.matches ? 60 : ms);
-  while (ticket.open || main.hidden) await sleep(100);
-}
-async function draw(cards) {
-  cards.push(shoe.pop());
-  sound.deal();
-  render();
-  const i = hands.findIndex((h) => h.cards === cards);
-  const parent = i < 0 ? $("#house").firstChild : $("#hands").children[i];
-  parent.lastChild.classList.add("slide");
-  await wait(350);
-}
-const shortcuts = { Hit: "H", Stand: "S", Double: "D", Split: "P" };
-function choose(options) {
-  return new Promise((resolve) => {
-    actions.replaceChildren();
-    for (const [label, style, disabled] of options) {
-      const b = document.createElement("button");
-      b.textContent = label;
-      if (shortcuts[label]) {
-        b.setAttribute("aria-keyshortcuts", shortcuts[label]);
-        b.title = label + " (" + shortcuts[label] + ")";
-      }
-      b.className = style || "";
-      b.disabled = !!disabled;
-      b.onclick = () => {
-        actions.replaceChildren();
-        resolve(label);
-      };
-      actions.append(b);
-    }
-  });
-}
-function message(text, style = "") {
-  const result = $("#result");
-  result.textContent = text;
-  result.className = style;
-}
-async function betting() {
-  hands = [];
-  house = [];
-  active = -1;
-  stake = Math.min(stake, Math.floor(bank));
-  render();
-  say("Tickets, please.");
-  message("Blackjack pays 3:2");
-  $("#house").append(card(null));
-  $("#hands").textContent = "Place your bet";
-  while (true) {
-    const choice = await choose([
-      ["Clear", "", !stake],
-      ...[1, 5, 25, 100].map((n) => ["+" + n, "chip", stake + n > bank]),
-      ["Deal", "red", !stake],
-    ]);
-    if (choice === "Deal") break;
-    stake = choice === "Clear" ? 0 : stake + Number(choice);
-    money();
+
+function signIn() {
+  const to = location.origin + "/login";
+  try {
+    window.top.location.href = to;
+  } catch {
+    location.href = to;
   }
 }
-async function playHands() {
-  for (active = 0; active < hands.length; active++) {
-    const h = hands[active];
-    if (h.cards.length === 1) await draw(h.cards);
-    if (hands.length === 2 && value(h.cards[0]) === 1) continue;
-    while (total(h.cards) < 21) {
-      render();
-      say(total(h.cards) >= 17 ? "One more stop?" : "Your call.");
-      message(hands.length === 2 ? "Hand " + (active + 1) + " of 2" : "");
-      const canRaise = h.cards.length === 2 && bank >= h.bet;
-      const choice = await choose([
-        ["Hit", "red"],
-        ["Stand"],
-        ["Double", "", !canRaise],
-        [
-          "Split",
-          "",
-          !canRaise ||
-            hands.length > 1 ||
-            value(h.cards[0]) !== value(h.cards[1]),
-        ],
-      ]);
-      if (choice === "Stand") break;
-      if (choice === "Split") {
-        bank -= h.bet;
-        hands.push({ cards: [h.cards.pop()], bet: h.bet });
-        await draw(h.cards);
-        if (value(h.cards[0]) === 1) break;
-        continue;
-      }
-      if (choice === "Double") {
-        bank -= h.bet;
-        h.bet *= 2;
-      }
-      await draw(h.cards);
-      if (choice === "Double") break;
-    }
-  }
+
+const table = createTable({
+  main,
+  gate,
+  calm: still,
+  onEnd(text) {
+    station(true);
+    if (text) tell("Off the train", text);
+  },
+  onNewStop(id) {
+    const stop = stopById(id);
+    const face = hostSprite(stop.host);
+    face.frame(0, 1, true);
+    toast(pick(stop.host, "newStop"), face.canvas, "New stop: " + stop.name);
+    sound.unlockStop();
+  },
+  onStamp(id) {
+    const a = account.catalogue.achievements.find((x) => x.id === id);
+    toast(
+      a?.reward ? "+" + fmt(a.reward) + " chips" : a?.text || "",
+      null,
+      "Stamp: " + (a?.name || id),
+    );
+    sound.stamp();
+  },
+});
+
+const menu = createMenu({
+  board: boardTrain,
+  toast: (text) => toast(text),
+  signIn,
+});
+
+function tell(heading, text) {
+  $("#notice h2").textContent = heading;
+  $("#notice-text").textContent = text;
+  if (!notice.open) notice.showModal();
 }
-async function round() {
-  if (shoe.length < 80) shuffle();
-  bank -= stake;
-  hands = [{ cards: [], bet: stake }];
-  house = [];
-  hidden = true;
-  active = -1;
-  message("");
-  say("Next stop, 21.");
-  for (let i = 0; i < 2; i++) {
-    await draw(hands[0].cards);
-    await draw(house);
-  }
-  const natural = total(hands[0].cards) === 21,
-    dealerBJ = total(house) === 21;
-  if (!natural && !dealerBJ) await playHands();
-  active = -1;
-  hidden = false;
-  message("");
-  render();
-  $("#house .card:last-child").classList.add("flip");
-  sound.deal();
-  await wait(560);
-  if (!natural && hands.some((h) => total(h.cards) <= 21)) {
-    say("House draws to 17.");
-    while (total(house) < 17) await draw(house);
-  }
-  const dealer = total(house);
-  let net = 0;
-  for (const h of hands) {
-    const points = total(h.cards);
-    const factor =
-      points > 21
-        ? -1
-        : points === dealer
-          ? 0
-          : natural
-            ? 1.5
-            : dealer > 21 || points > dealer
-              ? 1
-              : -1;
-    bank += h.bet * (1 + factor);
-    net += h.bet * factor;
-    h.outcome =
-      points > 21
-        ? "Bust"
-        : factor === 0
-          ? "Push"
-          : factor > 0
-            ? "Win"
-            : "Loss";
-  }
-  localStorage.setItem("rail.bank", bank);
-  render();
-  const title =
-    natural && dealerBJ
-      ? "Push"
-      : natural && !dealerBJ
-        ? "Blackjack"
-        : dealerBJ && !natural
-          ? "Dealer blackjack"
-          : dealer > 21
-            ? "Dealer busts"
-            : hands.length > 1
-              ? net === 0
-                ? "Break even"
-                : "Net"
-              : hands[0].outcome;
-  message(title + (net ? "  " + (net > 0 ? "+" : "") + net : ""), "stamp");
-  sound.chime(net);
-  if (net > 0 && !calm.matches) {
-    for (let i = 0; i < 14; i++) {
-      const spark = document.createElement("i");
-      spark.className = "spark";
-      main.append(spark);
-      const angle = (i * Math.PI) / 7;
-      const burst = spark.animate(
-        [
-          { transform: "translate(0,0)" },
-          {
-            transform:
-              "translate(" +
-              Math.round(30 * Math.cos(angle)) +
-              "vmin," +
-              Math.round(19 * Math.sin(angle)) +
-              "vmin)",
-            opacity: 0,
-          },
-        ],
-        { duration: 650, easing: "steps(9,end)" },
-      );
-      burst.onfinish = () => spark.remove();
-    }
-  }
-  if (net > 0) say(natural ? "A perfect ticket!" : "There goes my fare!", 1);
-  else if (net < 0) say("Boo. I win!", 2);
-  else say("Same train, same seat.");
+$("#notice button").onclick = () => notice.close();
+
+// Board a table: a ticket for the stop first, when we know which stop.
+let boarding = null;
+function boardTrain(opts) {
+  if (opts.kind === "join" || opts.kind === "race" || opts.race) return go(opts);
+  boarding = opts;
+  const stop = stopById(opts.stop);
+  const face = hostSprite(stop.host);
+  face.frame(0, 0, true);
+  $("#arrive-face").replaceChildren(face.canvas);
+  $("#arrive-name").textContent = stop.name;
+  $("#arrive-host").textContent = "Dealer: " + HOSTS[stop.host];
+  $("#arrive-limits").textContent =
+    "Bets " + fmt(stop.min) + " to " + fmt(stop.max);
+  $("#arrive-twist").textContent = stop.twist;
+  $("#arrive-kind").textContent =
+    opts.kind === "solo"
+      ? "Private compartment"
+      : opts.kind === "host"
+        ? "Private table · you get a code to share"
+        : "Shared table";
+  arrive.showModal();
+  $("#arrive-go").focus();
 }
-async function run() {
-  running = true;
-  while (true) {
-    await betting();
-    while (true) {
-      await round();
-      if (bank < 1) {
-        say("End of the line.");
-        await choose([["Reboard · 500", "red"]]);
-        bank = 500;
-        stake = 10;
-        break;
-      }
-      const next = await choose([
-        ["Change bet"],
-        ["Deal again", "red", bank < stake],
-      ]);
-      if (next === "Change bet") break;
-    }
-  }
+$("#arrive-go").onclick = () => {
+  arrive.close();
+  if (boarding) go(boarding);
+  boarding = null;
+};
+$("#arrive-back").onclick = () => {
+  arrive.close();
+  boarding = null;
+};
+function go(opts) {
+  station(false);
+  sound.whistle();
+  table.start(opts);
 }
+
 function station(show) {
   main.hidden = show;
   $("#pause").hidden = show;
   $("#station").hidden = !show;
-  board.textContent = running ? "Resume" : "Play";
+  if (show) {
+    table.leave();
+    $("#hello").textContent = pick("ollie", "station");
+  }
 }
-board.onclick = () => {
-  station(false);
-  sound.whistle();
-  if (!running) run();
-};
+
+// The strip under the logo: who is riding and what they have.
+function who() {
+  const p = account.profile;
+  const strip = $("#who");
+  if (!p) return strip.replaceChildren();
+  const id = document.createElement("div");
+  id.className = "id";
+  const name = document.createElement("b");
+  name.textContent = p.handle ? "@" + p.handle : "Guest";
+  const title = document.createElement("small");
+  title.textContent = account.titleName(account.equipped("title"));
+  const chips = document.createElement("span");
+  chips.textContent = fmt(p.chips) + " chips";
+  id.append(name, title, chips);
+  const parts = [avatar(account.equipped("avatar")), id];
+  if (p.daily?.ready) {
+    const b = document.createElement("button");
+    b.className = "daily";
+    b.textContent = "Daily ticket";
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const granted = await account.daily();
+        const streak = account.profile.daily?.streak || 1;
+        sound.stamp();
+        toast(
+          "+" + fmt(granted) + " chips" + (streak > 1 ? " · " + streak + " days in a row" : ""),
+          null,
+          "Daily ticket punched",
+        );
+      } catch {
+        toast("The ticket office is shut. Try again later.");
+      }
+    };
+    parts.push(b);
+  }
+  if (account.mode !== "account") {
+    const b = document.createElement("button");
+    b.className = "link";
+    b.textContent = "Sign in to keep your chips";
+    b.onclick = signIn;
+    parts.push(b);
+  }
+  strip.replaceChildren(...parts);
+}
+
+// The cloth takes the colour of the equipped felt.
+function felt() {
+  const tint = feltTint(account.equipped("felt"));
+  main.classList.toggle("tinted", !!tint);
+  if (tint) main.style.setProperty("--tint", tint);
+}
+
+account.onChange(() => {
+  who();
+  felt();
+  table.refresh();
+});
+
+let tick = 0;
+setInterval(() => {
+  if (calm.matches || ticket.open || document.hidden) return;
+  tick++;
+  if (main.hidden) greeter.frame(tick, 0);
+  else table.frame(tick);
+}, 125);
+calm.addEventListener?.("change", () => {
+  greeter.frame(0, 0, calm.matches);
+  table.still();
+});
+
+board.onclick = () => menu.soloLine();
+$("#go-shared").onclick = () => menu.sharedLine();
+$("#go-race").onclick = () => menu.race();
+$("#go-shop").onclick = () => menu.shop();
+$("#go-stamps").onclick = () => menu.stamps();
+$("#go-ranks").onclick = () => menu.ranks();
+
 function modal(rules) {
   $("#heading").textContent = rules ? "House rules" : "Paused";
-  $("article").hidden = !rules;
+  $("#ticket article").hidden = !rules;
   $("#resume").textContent = rules ? "Back" : "Resume";
   $("#ticket [data-rules]").hidden = rules;
   $("#exit").hidden = rules;
@@ -350,7 +260,7 @@ document
   .querySelectorAll("[data-rules]")
   .forEach((b) => (b.onclick = () => modal(true)));
 function back() {
-  if (!main.hidden && !$("article").hidden) modal(false);
+  if (!main.hidden && !$("#ticket article").hidden) modal(false);
   else ticket.close();
 }
 ticket.oncancel = (e) => {
@@ -362,12 +272,22 @@ $("#exit").onclick = () => {
   ticket.close();
   station(true);
 };
+
 document.addEventListener("keydown", (e) => {
-  if (ticket.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+  if (ticket.open || arrive.open || notice.open) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+  if (e.target.closest?.("input")) return;
+  if (!$("#panel").hidden) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      menu.close();
+    }
+    return;
+  }
   if (e.key.startsWith("Arrow")) {
     const choices = Array.from(
       document.querySelectorAll(
-        main.hidden ? "nav button:enabled" : "footer button:enabled",
+        main.hidden ? "nav button:enabled" : "#actions button:enabled",
       ),
     );
     if (!choices.length) return;
@@ -380,8 +300,9 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (main.hidden) return;
-  const action = Array.from(actions.children).find(
+  const action = Array.from($("#actions").querySelectorAll("button")).find(
     (button) =>
+      !button.disabled &&
       button.getAttribute("aria-keyshortcuts") === e.key.toUpperCase(),
   );
   if (action) action.click();
@@ -408,13 +329,18 @@ $("#audio").onclick = () => {
   audio();
 };
 audio();
-Promise.allSettled(
-  ["express", "felt"].map((name) => {
+
+Promise.allSettled([
+  ...["express", "felt"].map((name) => {
     const img = new Image();
     img.src = name + ".webp";
     return img.decode();
   }),
-).then(() => {
+  account.loadCatalogue().then(() => account.init()),
+]).then(() => {
   station(true);
-  board.disabled = false;
+  who();
+  felt();
+  board.textContent = "Ride solo";
+  for (const b of document.querySelectorAll("nav button")) b.disabled = false;
 });

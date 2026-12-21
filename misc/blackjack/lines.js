@@ -147,6 +147,14 @@ export const LINES = {
       "Signal's green. Your move.",
       "Well? The whistle's in my pocket.",
     ],
+    station: [
+      "The 9:15 is running late. So are you.",
+      "Every car down the line has its own dealer. All worse than me.",
+      "Keep your ticket. You'll want it at the far end.",
+      "Chips buy things at the kiosk. Mostly hats for your cards.",
+      "Rumour says there's a car past the Sleeper. Nobody books it.",
+      "Platform Nine. Cards on the left, regret on the right.",
+    ],
     shuffle: [
       "New shoe. Fresh timetable.",
       "Shuffling. No peeking at the schedule.",

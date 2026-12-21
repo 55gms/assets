@@ -130,6 +130,7 @@ const fork = ["#.#.#", "#.#.#", "#####", ".###.", "..#..", "..#..", "..#..", "..
 const knife = ["..#", ".##", "###", "###", "###", ".##", ".#.", ".#.", ".#.", ".#."];
 const horn = [".....##", "#...###", "######.", "######.", "#...###", ".....##"];
 const BACKS = {
+  // Navy with one gold star. Standard issue.
   "back-star"({ box, stamp }) {
     box(3, 3, 30, 42, "#273969");
     for (let j = 5; j < 44; j += 4)
@@ -140,7 +141,19 @@ const BACKS = {
     box(8, 14, 20, 20, ink);
     stamp(star, 10, 16, gold, 3);
   },
-  // Sleepers and two rails running off the top of the card.
+  // Every card already clipped by the conductor.
+  "back-ticket"({ box, text, stamp }) {
+    box(3, 3, 30, 42, "#e98a3a");
+    box(5, 5, 26, 38, "#f3b064");
+    for (let y = 8; y < 42; y += 6) box(3, y, 2, 2, ink);
+    for (let y = 11; y < 42; y += 6) box(31, y, 2, 2, ink);
+    text("21", 7, 13, 2, "#7a2a1a");
+    box(8, 31, 20, 1, "#7a2a1a");
+    box(8, 34, 14, 1, "#7a2a1a");
+    // The clip: a star punched clean through.
+    stamp(star, 22, 36, ink);
+  },
+  // Two lines of steel running off into the dark.
   "back-rail"({ box }) {
     box(3, 3, 30, 42, "#24443a");
     for (let y = 4; y < 44; y += 5) {
@@ -151,118 +164,91 @@ const BACKS = {
       box(x, 3, 3, 42, "#5d6a72");
       box(x, 3, 2, 42, "#c9d3d9");
     }
-    box(3, 3, 30, 1, "#183128");
+    box(3, 3, 30, 4, "#0f1f1a");
+    box(3, 7, 30, 2, "#183128");
   },
-  // A laid place: a plate between a fork and a knife on a checked cloth.
+  // Polished cutlery on white linen.
   "back-dining"({ box, stamp, disc }) {
     box(3, 3, 30, 42, "#7a1f35");
-    for (let y = 3; y < 45; y += 3)
-      for (let x = 3 + ((y / 3) % 2) * 3; x < 33; x += 6)
-        box(x, y, 3, 3, "#93304a");
-    disc(18, 24, 8, ink);
-    disc(18, 24, 7, "#f7f1e3");
-    disc(18, 24, 4, "#e4dccb");
-    stamp(fork, 4, 19, gold);
-    stamp(knife, 29, 19, gold);
+    for (let y = 3, row = 0; y < 45; y += 3, row++)
+      for (let x = 3 + (row % 2) * 3; x < 33; x += 6) box(x, y, 3, 3, "#93304a");
+    box(7, 10, 22, 28, "#f2ece0");
+    box(7, 10, 22, 1, "#fffaf0");
+    disc(18, 24, 7, "#c9c0ae");
+    disc(18, 24, 6, "#fffaf0");
+    disc(18, 24, 3, "#ece4d4");
+    stamp(fork, 8, 20, "#8a96a8");
+    stamp(knife, 26, 20, "#8a96a8");
   },
-  // Airmail: barber stripes round a perforated stamp with a post horn.
-  "back-mail"({ box, stamp }) {
-    box(3, 3, 30, 42, "#f1e6cc");
-    for (let i = 0; i < 72; i += 2) {
-      const color = (i / 2) % 4 < 2 ? "#c8364d" : "#2c4f9e";
-      const [x, y] =
-        i < 15 ? [3 + i * 2, 3] : i < 36 ? [31, 3 + (i - 15) * 2] : i < 51 ? [31 - (i - 36) * 2, 43] : [3, 43 - (i - 51) * 2];
-      box(x, y, 2, 2, color);
+  // Franked, stamped and filed in triplicate.
+  "back-postmark"({ box, stamp, disc, text }) {
+    box(3, 3, 30, 42, "#efe3c6");
+    box(20, 5, 11, 13, "#efe3c6");
+    for (let x = 20; x < 31; x += 2) {
+      box(x, 5, 1, 1, "#b8a27a");
+      box(x, 17, 1, 1, "#b8a27a");
     }
-    box(9, 14, 18, 20, "#f1e6cc");
-    for (let x = 9; x < 27; x += 2) {
-      box(x, 14, 1, 1, ink);
-      box(x, 33, 1, 1, ink);
-    }
-    box(11, 16, 14, 16, "#2f7a5a");
-    box(12, 17, 12, 14, "#3d9a72");
-    stamp(horn, 14, 21, gold);
+    box(21, 6, 9, 11, "#c8364d");
+    stamp(horn, 22, 9, "#fff1d0");
+    disc(14, 20, 8, "#4a4a6a");
+    disc(14, 20, 7, "#efe3c6");
+    text("21", 9, 17, 1, "#4a4a6a");
+    for (const y of [32, 36, 40])
+      for (let x = 4; x < 32; x++) box(x, y + Math.round(Math.sin(x / 2.2)), 1, 1, "#4a4a6a");
   },
-  // The Sleeper Car's window at night.
-  "back-sleeper"({ box, disc }) {
+  // A crescent moon over drawn curtains.
+  "back-moon"({ box, disc }) {
     box(3, 3, 30, 42, "#2b2156");
-    for (const [x, y] of [[6, 7], [27, 9], [9, 37], [25, 34], [15, 6], [29, 22], [6, 25], [20, 40]])
+    for (const [x, y] of [[13, 7], [23, 9], [12, 37], [22, 40], [17, 5], [24, 30]])
       box(x, y, 1, 1, "#d9ccff");
-    disc(17, 23, 8, "#ffe7a3");
-    disc(20, 20, 7, "#2b2156");
-    box(22, 30, 2, 2, "#ffe7a3");
+    disc(18, 22, 7, "#ffe7a3");
+    disc(21, 19, 6, "#2b2156");
+    for (const [x, dir] of [[3, 1], [33, -1]]) {
+      for (let y = 3; y < 45; y++) {
+        const w = 6 - Math.round(2 * Math.sin(y / 6));
+        box(dir > 0 ? x : x - w, y, w, 1, "#8e2038");
+        box(dir > 0 ? x + w - 1 : x - w, y, 1, 1, "#5e1426");
+      }
+    }
+    box(3, 3, 30, 2, "#5e1426");
+    box(3, 5, 30, 1, gold);
   },
-  // Something faint in the dark, looking back.
-  "back-ghost"({ box, disc }) {
-    box(3, 3, 30, 42, "#121d24");
-    for (let y = 6; y < 44; y += 7)
-      for (let x = 4; x < 32; x++) if ((x + y) % 9 < 3) box(x, y + ((x >> 2) % 2), 1, 1, "#24404b");
-    disc(18, 20, 8, "#9cc9cf");
-    box(10, 20, 17, 12, "#9cc9cf");
-    for (const x of [10, 15, 20, 25]) box(x, 32, 2, 2, "#121d24");
-    box(13, 18, 3, 4, "#121d24");
-    box(20, 18, 3, 4, "#121d24");
-    box(16, 25, 4, 2, "#121d24");
+  // A green lamp swinging in a car nobody boarded.
+  "back-lantern"({ box, ctx }) {
+    box(3, 3, 30, 42, "#101a20");
+    ctx.fillStyle = "#1e3a30";
+    for (let k = 0; k < 24; k++) {
+      const a = (k * Math.PI) / 12;
+      ctx.fillRect(Math.round(19 + 13 * Math.cos(a)), Math.round(24 + 13 * Math.sin(a)), 1, 1);
+    }
+    for (let y = 3; y < 12; y++) box(17 + Math.round((y - 3) / 5), y, 1, 1, "#5a6470");
+    box(14, 11, 11, 2, ink);
+    box(15, 10, 9, 1, "#5a6470");
+    box(13, 13, 13, 15, ink);
+    box(14, 14, 11, 13, "#2f9a5a");
+    box(16, 16, 7, 9, "#8ef0b0");
+    box(18, 19, 3, 4, "#fff7c0");
+    box(19, 14, 1, 13, ink);
+    box(14, 28, 11, 2, ink);
+    box(15, 28, 9, 1, "#5a6470");
   },
-  // The terminus: a gold sunburst rising off the bottom edge.
-  "back-terminus"({ box, ctx }) {
-    box(3, 3, 30, 42, "#14121f");
-    ctx.fillStyle = "#c99a3a";
+  // Gilded for the few who ride to the end.
+  "back-gold"({ box, ctx }) {
+    box(3, 3, 30, 42, "#b98a2e");
+    for (let y = 3; y < 45; y += 2) box(3, y, 30, 1, "#c99a3a");
+    ctx.fillStyle = "#ffe08a";
     for (let k = 0; k < 9; k++) {
       const a = Math.PI * (0.1 + (0.8 * k) / 8);
-      for (let r = 6; r < 40; r += 1)
-        ctx.fillRect(Math.round(18 - r * Math.cos(a)), Math.round(42 - r * Math.sin(a)), 1, 1);
+      for (let r = 7; r < 40; r++)
+        ctx.fillRect(Math.round(18 - r * Math.cos(a)), Math.round(41 - r * Math.sin(a)), 1, 1);
     }
-    box(4, 4, 28, 1, gold);
-    box(4, 43, 28, 1, gold);
-    box(4, 4, 1, 40, gold);
-    box(31, 4, 1, 40, gold);
-    box(13, 38, 10, 5, gold);
-    box(14, 37, 8, 1, gold);
-  },
-  // A punched card ticket with the only number that matters.
-  "back-ticket"({ box, text }) {
-    box(3, 3, 30, 42, "#e98a3a");
-    box(5, 5, 26, 38, "#f3b064");
-    for (let y = 8; y < 42; y += 6) box(3, y, 2, 2, ink);
-    for (let y = 11; y < 42; y += 6) box(31, y, 2, 2, ink);
-    text("21", 7, 15, 2, "#7a2a1a");
-    box(8, 33, 20, 1, "#7a2a1a");
-    box(8, 36, 14, 1, "#7a2a1a");
-  },
-  // Tartan, like the blanket on every bunk.
-  "back-tartan"({ box }) {
-    box(3, 3, 30, 42, "#1f4a33");
-    for (let i = 3; i < 45; i += 8) box(3, i, 30, 3, "#2c2c5a");
-    for (let i = 5; i < 33; i += 8) box(i, 3, 3, 42, "#2c2c5a");
-    for (let i = 4; i < 45; i += 8) box(3, i, 30, 1, "#c8364d");
-    for (let i = 6; i < 33; i += 8) box(i, 3, 1, 42, "#c8364d");
-    for (let i = 9; i < 45; i += 16) box(3, i, 30, 1, "#e6c04a");
-  },
-  // A driving wheel off an old engine.
-  "back-steam"({ box, disc }) {
-    box(3, 3, 30, 42, "#3a2a22");
-    disc(18, 24, 12, ink);
-    disc(18, 24, 11, "#b8402e");
-    disc(18, 24, 8, "#3a2a22");
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      for (let r = 2; r < 9; r++)
-        box(Math.round(18 + r * Math.cos(a)), Math.round(24 + r * Math.sin(a)), 1, 1, "#b8402e");
-    }
-    disc(18, 24, 2, gold);
-    box(6, 40, 24, 2, "#6b4a3a");
-  },
-  // Red velvet with gold studs, like the curtains in the express.
-  "back-velvet"({ box, stamp }) {
-    box(3, 3, 30, 42, "#6b1428");
-    for (let y = 3, row = 0; y < 45; y += 6, row++)
-      for (let x = 3 + (row % 2) * 5; x < 33; x += 10) {
-        box(x + 2, y, 1, 1, "#8c2640");
-        box(x + 1, y + 1, 3, 1, "#8c2640");
-        box(x + 2, y + 2, 1, 1, gold);
-      }
-    stamp(["..#..", ".###.", "#####", ".###.", "..#.."], 13, 19, gold, 2);
+    box(4, 4, 28, 1, "#7a5418");
+    box(4, 43, 28, 1, "#7a5418");
+    box(4, 4, 1, 40, "#7a5418");
+    box(31, 4, 1, 40, "#7a5418");
+    box(12, 37, 12, 6, "#fff2c0");
+    box(13, 36, 10, 1, "#fff2c0");
+    box(15, 35, 6, 1, "#fff2c0");
   },
 };
 const backDrawn = (id) => id in BACKS;
@@ -527,16 +513,40 @@ export function host(id, menu = false) {
 }
 export const conductor = (menu = false) => host("ollie", menu);
 
-// Chip sets: four denominations, smallest first. `ink` is the lettering.
+// Chip sets: four denominations, smallest first, each with its lettering
+// colour. Stamp sheets are square and perforated, not round.
 const CHIPS = {
-  "chips-classic": { faces: ["#26447d", "#c73457", "#137868", "#272041"], edge: "#fff8da", ink: "#fff8da" },
-  "chips-brass": { faces: ["#8a5a1c", "#b47a26", "#d49b3a", "#5e3c12"], edge: "#ffeab0", ink: "#fff3cf" },
-  "chips-ivory": { faces: ["#e9dfc6", "#d7c39a", "#c4a97a", "#9e8458"], edge: "#7a1f35", ink: "#3a2418" },
-  "chips-jade": { faces: ["#2a8a6a", "#1d6b55", "#45ad88", "#14453a"], edge: "#e6fff2", ink: "#f2fff8" },
-  "chips-ghost": { faces: ["#8fbcc4", "#6f9fab", "#b6dfe4", "#4d7480"], edge: "#f0ffff", ink: "#132630" },
-  "chips-candy": { faces: ["#e2689c", "#3fa8cf", "#e9a93a", "#8a5ad8"], edge: "#fffaf0", ink: "#fffaf0" },
-  "chips-midnight": { faces: ["#1d2142", "#2b305a", "#3c4274", "#0e1128"], edge: gold, ink: gold },
-  "chips-ember": { faces: ["#b8402e", "#d8642a", "#8a2a2a", "#3a1a1a"], edge: "#ffd28a", ink: "#fff0d8" },
+  // Red, white and blue clay, a little chipped.
+  "chips-classic": {
+    faces: ["#c73457", "#e9e2d0", "#26447d", "#272041"],
+    inks: ["#fff8da", "#2a1a22", "#fff8da", "#fff8da"],
+    edge: "#fff8da",
+  },
+  // Old fare tokens.
+  "chips-brass": {
+    faces: ["#8a5a1c", "#b47a26", "#d49b3a", "#5e3c12"],
+    inks: ["#fff3cf", "#fff3cf", "#3a2410", "#fff3cf"],
+    edge: "#ffeab0",
+  },
+  // Perforated, gummed and legal tender in the Mail Car.
+  "chips-stamp": {
+    faces: ["#c8364d", "#2f7a5a", "#2c4f9e", "#7a3a8a"],
+    inks: ["#fff1d0", "#fff1d0", "#fff1d0", "#fff1d0"],
+    edge: "#fff1d0",
+    square: true,
+  },
+  // Pale stones that glow when the lights go down.
+  "chips-moonstone": {
+    faces: ["#cfd8ea", "#b7c4e0", "#e4e9f5", "#8f9dc4"],
+    inks: ["#1b2340", "#1b2340", "#1b2340", "#f4f6ff"],
+    edge: "#ffffff",
+  },
+  // From a dinner service lost in 1923.
+  "chips-bone": {
+    faces: ["#f4f1e8", "#e6e0cf", "#f8f6ef", "#d8d0bb"],
+    inks: ["#2c4f9e", "#2c4f9e", "#2c4f9e", "#2c4f9e"],
+    edge: "#2c4f9e",
+  },
 };
 const chipSet = (id) => CHIPS[id] || CHIPS["chips-classic"];
 
@@ -549,11 +559,22 @@ export function chipStyle(id, i) {
     "--top": shade(face, 0.35),
     "--bottom": shade(face, -0.45),
     "--edge": set.edge,
-    color: set.ink,
+    "--radius": set.square ? "0" : "50%",
+    color: set.inks[i % 4],
   };
 }
 
-function drawChip({ disc, box }, cx, cy, r, face, edge) {
+function drawChip({ disc, box }, cx, cy, r, face, edge, square) {
+  if (square) {
+    box(cx - r - 1, cy - r, 2 * r + 3, 2 * r + 2, ink);
+    box(cx - r, cy - r + 1, 2 * r + 1, 2 * r, face);
+    for (let k = -r; k <= r; k += 2) {
+      box(cx + k, cy - r + 1, 1, 1, edge);
+      box(cx + k, cy + r, 1, 1, edge);
+    }
+    box(cx - 1, cy - 1, 3, 3, shade(face, 0.3));
+    return;
+  }
   disc(cx, cy + 1, r + 1, ink);
   disc(cx, cy, r + 1, ink);
   disc(cx, cy, r, face);
@@ -567,29 +588,24 @@ function drawChip({ disc, box }, cx, cy, r, face, edge) {
 export function chipPreview(id) {
   const api = surface(44, 22);
   const set = chipSet(id);
-  set.faces.forEach((face, i) => drawChip(api, 7 + i * 10, 10 + (i % 2) * 2, 6, face, set.edge));
+  set.faces.forEach((face, i) =>
+    drawChip(api, 7 + i * 10, 10 + (i % 2) * 2, 6, face, set.edge, set.square),
+  );
   return api.canvas;
 }
 
 // Felts tint the table's cloth; green is the cloth as painted.
 const FELTS = {
   "felt-green": null,
-  "felt-red": "#7a1830",
-  "felt-burgundy": "#6a1428",
   "felt-navy": "#1c3478",
-  "felt-blue": "#1d4f8a",
-  "felt-plum": "#552067",
-  "felt-purple": "#4a2a8a",
-  "felt-ghost": "#6f7f8c",
-  "felt-black": "#262630",
-  "felt-midnight": "#151a3a",
-  "felt-gold": "#8a6418",
-  "felt-brown": "#6a3e22",
-  "felt-tartan": "#2c5a3a",
+  "felt-burgundy": "#6a1428",
+  "felt-mailbag": "#7a6440",
+  "felt-velvet": "#552067",
+  "felt-fog": "#6f7f8c",
 };
 export const feltTint = (id) => FELTS[id] ?? null;
 export function feltSwatch(id) {
-  const { canvas, box } = surface(40, 24);
+  const { canvas, box, stamp } = surface(40, 24);
   const base = feltTint(id) ? shade(feltTint(id), -0.25) : "#0f3b39";
   box(0, 0, 40, 24, "#4a2014");
   box(1, 1, 38, 22, "#7a3a22");
@@ -600,8 +616,10 @@ export function feltSwatch(id) {
     box(x, 5, 2, 1, shade(base, 0.45));
     box(x, 18, 2, 1, shade(base, 0.45));
   }
-  if (id === "felt-tartan")
-    for (let i = 6; i < 36; i += 8) box(i, 3, 1, 18, "#a8364a");
+  // Sacking with a faded post horn; fog lying in bands.
+  if (id === "felt-mailbag") stamp(horn, 17, 9, shade(base, 0.3));
+  if (id === "felt-fog")
+    for (const [x, y, w] of [[5, 8, 14], [16, 12, 18], [8, 15, 12]]) box(x, y, w, 2, shade(base, 0.25));
   return canvas;
 }
 
@@ -630,7 +648,7 @@ function person(o) {
   };
 }
 const AVATARS = {
-  // A flat cap, a red scarf, an early train.
+  // Coat, scarf, the 11:52 home.
   "avatar-commuter": person({
     bg: "#3b5b8f", coat: "#2a2f4a", skin: "#f1c48e", collar: "#c8364d",
     draw({ box }) {
@@ -639,8 +657,142 @@ const AVATARS = {
       box(6, 5, 12, 1, "#8a8f9a");
       box(13, 8, 7, 1, ink);
       box(5, 18, 14, 2, "#c8364d");
+      box(14, 20, 3, 3, "#c8364d");
     },
   }),
+  // Headphones on, essay due at nine.
+  "avatar-student": person({
+    bg: "#5a4a8a", coat: "#3a6a5a", skin: "#c98a5a",
+    draw({ box }) {
+      box(6, 4, 12, 4, "#2a1a14");
+      box(5, 6, 3, 3, "#2a1a14");
+      box(15, 5, 4, 2, "#3a2418");
+      box(5, 4, 14, 1, ink);
+      box(4, 5, 1, 5, ink);
+      box(19, 5, 1, 5, ink);
+      box(3, 9, 3, 5, ink);
+      box(18, 9, 3, 5, ink);
+      box(4, 10, 1, 3, "#e8a33a");
+      box(19, 10, 1, 3, "#e8a33a");
+      box(10, 18, 1, 4, "#d6ecd0");
+      box(13, 18, 1, 4, "#d6ecd0");
+    },
+  }),
+  // Plays the same three chords between stations.
+  "avatar-busker": person({
+    bg: "#3a6a5a", coat: "#4a3a2a", skin: "#c9875a", collar: "#e8a33a",
+    draw({ box }) {
+      box(6, 3, 12, 5, ink);
+      box(7, 4, 10, 4, "#c8364d");
+      box(7, 7, 10, 1, "#ef6b7d");
+      box(11, 2, 2, 2, "#ef6b7d");
+      box(9, 15, 6, 1, "#7a4a2a");
+      for (let i = 0; i < 6; i++) box(5 + i * 2, 22 - i, 2, 1, "#e8a33a");
+    },
+  }),
+  // Holding the map upside down since Platform Nine.
+  "avatar-tourist": person({
+    bg: "#7ac0d8", coat: "#e8a33a", skin: "#f6c9a0", collar: "#2a8a6a",
+    draw({ box }) {
+      box(3, 6, 18, 2, ink);
+      box(4, 6, 16, 1, "#f3e3b0");
+      box(7, 3, 10, 4, ink);
+      box(8, 3, 8, 3, "#f3e3b0");
+      box(8, 5, 8, 1, "#c8364d");
+      box(9, 13, 1, 1, "#d98a6a");
+      box(14, 13, 1, 1, "#d98a6a");
+      box(6, 18, 12, 5, ink);
+      box(7, 19, 10, 4, "#f2ead0");
+      box(10, 19, 1, 4, "#c8b890");
+      box(13, 19, 1, 4, "#c8b890");
+      box(8, 21, 2, 1, "#2c4f9e");
+      box(14, 20, 2, 1, "#2a8a6a");
+    },
+  }),
+  // Has opinions about the house red.
+  "avatar-sommelier": person({
+    bg: "#6a1428", coat: "#1a1a24", skin: "#f0c8a8", collar: "#f2ece0",
+    draw({ box }) {
+      box(6, 4, 12, 4, "#1a1410");
+      box(5, 6, 2, 4, "#1a1410");
+      box(17, 6, 2, 4, "#1a1410");
+      box(10, 4, 1, 3, "#4a3a30");
+      box(9, 18, 6, 2, "#8e2038");
+      box(11, 18, 2, 2, "#c8364d");
+      box(17, 15, 4, 3, ink);
+      box(18, 16, 2, 1, "#9a1a3a");
+      box(18, 18, 1, 3, ink);
+      box(17, 21, 3, 1, ink);
+    },
+  }),
+  // Sorts four hundred letters an hour, and your cards.
+  "avatar-clerk": person({
+    bg: "#9fc3a0", coat: "#d8d0bb", skin: "#e9b98a", collar: "#2c4f9e",
+    draw({ box }) {
+      box(6, 4, 12, 3, "#6a4a2a");
+      box(4, 7, 16, 3, ink);
+      box(5, 7, 14, 2, "#3f9a5a");
+      box(5, 7, 14, 1, "#7fd6a0");
+      box(18, 5, 1, 6, "#e8a33a");
+      box(18, 4, 1, 1, "#f08aa0");
+      box(5, 19, 2, 2, "#c8364d");
+      box(17, 19, 2, 2, "#c8364d");
+    },
+  }),
+  // Booked a berth. Has not slept in it.
+  "avatar-insomniac": person({
+    bg: "#1d2142", coat: "#7a6a9a", skin: "#e8d0c0", eyes: false,
+    draw({ box }) {
+      for (const [x, h] of [[6, 4], [8, 5], [10, 3], [12, 6], [14, 4], [16, 5]])
+        box(x, 8 - h, 2, h + 1, "#5a3a2a");
+      box(6, 5, 12, 3, "#5a3a2a");
+      box(8, 11, 3, 1, ink);
+      box(13, 11, 3, 1, ink);
+      box(9, 12, 1, 1, ink);
+      box(14, 12, 1, 1, ink);
+      box(8, 13, 3, 1, "#9a7ab8");
+      box(13, 13, 3, 1, "#9a7ab8");
+      box(15, 18, 5, 5, ink);
+      box(16, 19, 3, 4, "#f2ece0");
+      box(19, 20, 2, 2, ink);
+      box(16, 16, 1, 2, "#c9d3d9");
+      box(18, 15, 1, 2, "#c9d3d9");
+    },
+  }),
+  // Someone on this train is counting cards.
+  "avatar-detective": person({
+    bg: "#5a4a3a", coat: "#8a6a44", skin: "#efc59a", collar: "#5a3a22",
+    draw({ box, disc }) {
+      box(5, 3, 14, 6, ink);
+      box(6, 4, 12, 4, "#a08458");
+      for (let x = 6; x < 18; x += 2) box(x, 5, 1, 1, "#7a6440");
+      box(3, 8, 5, 1, ink);
+      box(16, 8, 5, 1, ink);
+      box(5, 1, 2, 3, "#a08458");
+      disc(17, 19, 3, ink);
+      disc(17, 19, 2, "#cfe9ee");
+      box(14, 21, 2, 2, ink);
+    },
+  }),
+  // Talks to the passengers no one else can see.
+  "avatar-medium": person({
+    bg: "#2a1a3a", coat: "#7a3a8a", skin: "#d9a07a",
+    draw({ box, disc }) {
+      box(5, 4, 14, 5, "#4a2a6a");
+      box(4, 7, 3, 6, "#4a2a6a");
+      box(17, 7, 3, 6, "#4a2a6a");
+      for (let x = 6; x < 18; x += 3) box(x, 8, 2, 1, gold);
+      box(5, 13, 2, 3, gold);
+      box(17, 13, 2, 3, gold);
+      box(6, 14, 1, 1, "#4a2a6a");
+      box(17, 14, 1, 1, "#4a2a6a");
+      disc(12, 19, 4, ink);
+      disc(12, 19, 3, "#7fc8f0");
+      box(11, 17, 2, 1, "#e4f6ff");
+      box(8, 22, 8, 1, gold);
+    },
+  }),
+  // Gold braid and a grey beard. Earned, never bought.
   "avatar-stationmaster": person({
     bg: "#2a2440", coat: "#1a1d33", skin: "#e9b98a", collar: gold,
     draw({ box }) {
@@ -653,179 +805,10 @@ const AVATARS = {
       box(8, 18, 8, 1, "#d5d9e2");
       box(9, 12, 6, 1, "#e8ebf0");
       box(11, 15, 2, 1, "#8a7a8a");
+      box(4, 19, 2, 1, gold);
+      box(18, 19, 2, 1, gold);
     },
   }),
-  "avatar-conductor": person({
-    bg: "#7aa6d8", coat: "#273d76", skin: "#f6d2a8", collar: gold,
-    draw({ box }) {
-      box(5, 3, 14, 5, ink);
-      box(6, 4, 12, 3, "#273d76");
-      box(6, 6, 12, 1, red);
-      box(11, 4, 2, 1, gold);
-      box(6, 8, 13, 1, ink);
-    },
-  }),
-  "avatar-chef": person({
-    bg: "#e9a07c", coat: "#fbfaf4", skin: "#d99a6c", collar: "#c8364d",
-    draw({ box, disc }) {
-      disc(8, 4, 3, ink);
-      disc(16, 4, 3, ink);
-      disc(12, 3, 3, ink);
-      disc(8, 4, 2, "#fbfaf4");
-      disc(16, 4, 2, "#fbfaf4");
-      disc(12, 3, 2, "#fbfaf4");
-      box(6, 5, 12, 3, "#fbfaf4");
-      box(6, 7, 12, 1, "#dcd6e6");
-    },
-  }),
-  "avatar-postie": person({
-    bg: "#9fc3a0", coat: "#244a38", skin: "#f0c8a0", collar: "#7c2a3a",
-    draw({ box }) {
-      box(5, 3, 14, 5, ink);
-      box(6, 4, 12, 3, "#244a38");
-      box(6, 6, 12, 1, "#d9a441");
-      box(6, 8, 13, 1, ink);
-      box(8, 13, 3, 1, "#5b341f");
-      box(13, 13, 3, 1, "#5b341f");
-      box(7, 12, 1, 1, "#5b341f");
-      box(16, 12, 1, 1, "#5b341f");
-    },
-  }),
-  "avatar-porter": person({
-    bg: "#5a3a6a", coat: "#7a2a5a", skin: "#a8704a", collar: gold,
-    draw({ box }) {
-      box(7, 3, 10, 5, ink);
-      box(8, 4, 8, 3, "#c8364d");
-      box(8, 4, 8, 1, "#ef6b7d");
-      box(8, 6, 8, 1, gold);
-      for (const y of [19, 21]) box(8, y, 1, 1, gold);
-    },
-  }),
-  "avatar-sleepy": person({
-    bg: "#2b2156", coat: "#b2a1df", skin: "#f4d6c0", eyes: false,
-    draw({ box }) {
-      box(8, 12, 2, 1, ink);
-      box(14, 12, 2, 1, ink);
-      box(5, 4, 14, 4, ink);
-      box(6, 5, 12, 2, "#3c4b8f");
-      box(6, 7, 12, 1, "#e9e6ff");
-      box(16, 3, 3, 2, ink);
-      box(18, 4, 3, 3, "#3c4b8f");
-      box(19, 7, 2, 2, "#fbf7ff");
-    },
-  }),
-  "avatar-ghost"({ box, disc }) {
-    box(0, 0, 24, 24, ink);
-    box(1, 1, 22, 22, "#16232b");
-    disc(12, 10, 7, "#2b4450");
-    disc(12, 10, 6, "#cfe9ee");
-    box(6, 10, 13, 10, "#cfe9ee");
-    for (const x of [6, 10, 14]) box(x, 20, 2, 2, "#cfe9ee");
-    box(8, 9, 2, 3, ink);
-    box(14, 9, 2, 3, ink);
-    box(11, 14, 2, 2, ink);
-  },
-  "avatar-tourist": person({
-    bg: "#7ac0d8", coat: "#e8a33a", skin: "#f6c9a0", collar: "#2a8a6a",
-    draw({ box }) {
-      box(3, 6, 18, 2, ink);
-      box(4, 6, 16, 1, "#f3e3b0");
-      box(7, 3, 10, 4, ink);
-      box(8, 3, 8, 3, "#f3e3b0");
-      box(8, 5, 8, 1, "#c8364d");
-      box(9, 13, 1, 1, "#d98a6a");
-      box(14, 13, 1, 1, "#d98a6a");
-      box(9, 19, 6, 4, ink);
-      box(10, 20, 4, 2, "#5a6478");
-      box(11, 20, 2, 2, "#9fd0ff");
-    },
-  }),
-  "avatar-detective": person({
-    bg: "#5a4a3a", coat: "#8a6a44", skin: "#efc59a", collar: "#5a3a22",
-    draw({ box }) {
-      box(5, 3, 14, 6, ink);
-      box(6, 4, 12, 4, "#a08458");
-      for (let x = 6; x < 18; x += 2) box(x, 5, 1, 1, "#7a6440");
-      box(3, 8, 5, 1, ink);
-      box(16, 8, 5, 1, ink);
-      box(5, 1, 2, 3, "#a08458");
-    },
-  }),
-  "avatar-grandma": person({
-    bg: "#c88aa0", coat: "#6a4a7a", skin: "#f2cfb0", collar: "#e9e0f0",
-    draw({ box, disc }) {
-      disc(12, 4, 3, "#d5d9e2");
-      box(6, 6, 12, 3, "#d5d9e2");
-      box(6, 9, 2, 3, "#d5d9e2");
-      box(16, 9, 2, 3, "#d5d9e2");
-      box(8, 11, 3, 2, gold);
-      box(13, 11, 3, 2, gold);
-      box(9, 11, 1, 1, ink);
-      box(14, 11, 1, 1, ink);
-      box(11, 11, 2, 1, gold);
-    },
-  }),
-  "avatar-busker": person({
-    bg: "#3a6a5a", coat: "#4a3a2a", skin: "#c9875a", collar: "#e8a33a",
-    draw({ box }) {
-      box(6, 3, 12, 5, ink);
-      box(7, 4, 10, 4, "#c8364d");
-      box(7, 7, 10, 1, "#ef6b7d");
-      box(11, 2, 2, 2, "#ef6b7d");
-      for (let i = 0; i < 6; i++) box(5 + i * 2, 22 - i, 2, 1, "#e8a33a");
-    },
-  }),
-  "avatar-cat"({ box, disc }) {
-    box(0, 0, 24, 24, ink);
-    box(1, 1, 22, 22, "#3b5b8f");
-    box(4, 17, 16, 6, "#e08a3a");
-    disc(12, 12, 7, ink);
-    disc(12, 12, 6, "#e8963e");
-    box(4, 3, 4, 6, ink);
-    box(16, 3, 4, 6, ink);
-    box(5, 4, 2, 4, "#e8963e");
-    box(17, 4, 2, 4, "#e8963e");
-    for (const y of [8, 10]) box(9, y, 6, 1, "#b8642a");
-    box(8, 11, 2, 2, "#2a8a4a");
-    box(14, 11, 2, 2, "#2a8a4a");
-    box(8, 11, 1, 1, ink);
-    box(14, 11, 1, 1, ink);
-    box(11, 14, 2, 1, "#f08aa0");
-    box(3, 14, 4, 1, "#fff");
-    box(17, 14, 4, 1, "#fff");
-    box(9, 16, 6, 2, "#fff3e0");
-  },
-  // The platform's pigeon, who has never once bought a ticket.
-  "avatar-pigeon"({ box, disc }) {
-    box(0, 0, 24, 24, ink);
-    box(1, 1, 22, 22, "#d9c9a0");
-    disc(12, 19, 7, ink);
-    disc(12, 19, 6, "#7a8494");
-    box(7, 15, 10, 3, "#5a9a7a");
-    box(7, 16, 10, 1, "#9a6ab8");
-    disc(12, 10, 5, ink);
-    disc(12, 10, 4, "#8a94a4");
-    box(14, 8, 2, 2, "#f0a030");
-    box(15, 8, 1, 1, ink);
-    box(16, 10, 4, 2, ink);
-    box(17, 10, 2, 1, "#c9a87a");
-  },
-  "avatar-fox"({ box, disc }) {
-    box(0, 0, 24, 24, ink);
-    box(1, 1, 22, 22, "#2a4a3a");
-    box(4, 17, 16, 6, "#d8642a");
-    box(9, 17, 6, 6, "#fff3e0");
-    disc(12, 12, 6, ink);
-    disc(12, 12, 5, "#e8743a");
-    box(4, 4, 4, 7, ink);
-    box(16, 4, 4, 7, ink);
-    box(5, 5, 2, 5, "#e8743a");
-    box(17, 5, 2, 5, "#e8743a");
-    box(8, 13, 8, 4, "#fff3e0");
-    box(9, 11, 1, 2, ink);
-    box(14, 11, 1, 2, ink);
-    box(11, 15, 2, 1, ink);
-  },
 };
 const avatarDrawn = (id) => id in AVATARS;
 export function avatar(id) {
